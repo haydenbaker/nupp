@@ -264,6 +264,39 @@ return {text = text, bark = bark, dog = getmetatable(pet) == Dog}
    assertEq(result.dog, true)
 end
 
+-- A union of string literals is what the language spells as an enum, so it has to
+-- cross JSON. Only `"one"?` used to work, because stripping the nil leaves a
+-- single literal; two real members fell through to the record-union path.
+function M.roundTripsJSONStringLiteralEnums()
+   local result = run([[
+@derive(nupp.derive.JSON)
+local record Entry
+    level: "debug" | "info" | "warn"
+end
+
+local entry = new Entry(level = "warn")
+local first, firstWhy = Entry.fromJSON('{"level":"debug"}')
+local unlisted, unlistedWhy = Entry.fromJSON('{"level":"trace"}')
+local wrong, wrongWhy = Entry.fromJSON('{"level":7}')
+return {
+    text = entry:toJSON(),
+    level = first and (first as Entry).level,
+    listed = firstWhy,
+    unlisted = unlisted,
+    unlistedWhy = unlistedWhy,
+    wrong = wrong,
+    wrongWhy = wrongWhy,
+}
+]])
+   assertEq(result.text, '{"level":"warn"}')
+   assertEq(result.level, "debug")
+   assertEq(result.listed, nil, "a listed member decodes")
+   assertEq(result.unlisted, nil, "an unlisted member is refused")
+   assertEq(result.unlistedWhy, "$.level: value is not one of the allowed strings")
+   assertEq(result.wrong, nil, "a non-string is refused")
+   assertEq(result.wrongWhy, "$.level: expected string")
+end
+
 function M.reportsProviderAndSchemaFailuresAtTheDeclaration()
    local cases = {
       {"NUPP2801", [[

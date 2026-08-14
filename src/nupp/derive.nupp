@@ -175,6 +175,21 @@ local comptime function jsonSpec(T: type, contract: type): any
         return {kind = "shape", fields = fields, unknown = "reject"}
     elseif value.kind == "union" then
         local members = value.members or {}
+        -- A union of string literals is what the language spells as an enum, and
+        -- it erases to the plain string, so it crosses JSON as one string checked
+        -- against the closed set rather than against a single value. Without this
+        -- the only literal union that worked was `"one"?`, which reads as one
+        -- literal beside nil.
+        local names, literals = {}, #members > 0
+        for index, member in ipairs(members) do
+            local memberDetail = detail(member)
+            if memberDetail.kind ~= "literal" or type(memberDetail.value) ~= "string" then
+                literals = false
+                break
+            end
+            names[index] = memberDetail.value
+        end
+        if literals then return {kind = "enum", values = names} end
         if #members > 0 then
             local first = detail(members[1])
             local firstNominal = first.nominal
