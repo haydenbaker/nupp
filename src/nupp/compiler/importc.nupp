@@ -336,7 +336,7 @@ end
 
 local function macroValues(dmOutput)
     local values = {}
-    for name, value in dmOutput:gmatch("#define%s+([%a_][%w_]*)%s+([^\n]+)") do
+    for name, value in dmOutput:gmatch("#define[ \t]+([%a_][%w_]*)[ \t]+([^\n]+)") do
         values[name] = value:gsub("\r$", "")
     end
 

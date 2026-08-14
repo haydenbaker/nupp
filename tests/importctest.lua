@@ -163,6 +163,14 @@ function M.macroConstants()
       "unevaluable macro must not be emitted")
 end
 
+function M.anIncludeGuardDoesNotConsumeTheMacroAfterIt()
+   local text, warnings = importc.import(HERE .. "/fixtures/guarded.h")
+   assert(text, "import failed: " .. table.concat(warnings or {}, "; "))
+   assertContains(text, "local GUARDED_B_VALUE: number = 5",
+      "the macro sorting after the include guard must survive")
+   assertContains(text, "local GUARDED_C_VALUE: number = 6")
+end
+
 function M.typedefsResolveThroughTheTranslationUnit()
    -- mini.h has no typedefs of its own; this exercises the resolver on a
    -- header whose vocabulary comes from elsewhere (size_t via stddef.h)
