@@ -452,6 +452,51 @@ function M.fromClauseBindsNamedLibrary()
    end
 end
 
+function M.aNamedLibraryOutlivesItsFirstCollection()
+   if windows then return end
+   local dir = os.tmpname()
+   os.remove(dir)
+   assert(os.execute("mkdir -p '" .. dir .. "'") == 0)
+   local suffix = hostOs == "OSX" and ".dylib" or ".so"
+   local library = dir .. "/libcounted_pointer" .. suffix
+   local shared = hostOs == "OSX" and "-dynamiclib" or "-shared"
+   local fixture = HERE .. "/fixtures/counted_pointer.c"
+   assertEq(os.execute((
+      "clang -std=c11 -O2 -Wall -Wextra -Werror -fPIC %s '%s' -o '%s'"
+   ):format(shared, fixture, library)), 0, "build counted-pointer fixture")
+
+   local source = table.concat({
+      "local m = {}",
+      "cdef function counted_pointer_reset() from\"" .. library .. "\"",
+      "cdef function counted_pointer_call_count(): uint64 from\"" .. library .. "\"",
+      "function m.reset()",
+      "   counted_pointer_reset()",
+      "end",
+      "function m.calls()",
+      "   return tonumber(counted_pointer_call_count())",
+      "end",
+      "return m",
+   }, "\n")
+   assertClean(source)
+
+   local module = assert(io.open(dir .. "/bound.lua", "wb"))
+   module:write(compile(source), "\n")
+   module:close()
+   local driver = assert(io.open(dir .. "/driver.lua", "wb"))
+   driver:write(([[
+package.path = '%s/?.lua;' .. package.path
+local bound = require('bound')
+bound.reset()
+collectgarbage('collect')
+collectgarbage('collect')
+os.exit(bound.calls() == 0 and 0 or 1)
+]]):format(dir))
+   driver:close()
+   assertEq(os.execute("luajit '" .. dir .. "/driver.lua'"), 0,
+      "a library bound with `from` must outlive its first collection")
+   os.execute("rm -rf '" .. dir .. "'")
+end
+
 function M.defaultNamespaceStillUsedWithoutFrom()
    local code = compile("cdef function getpid(): int32")
    assert(code:find("__nuppFfi.C.getpid", 1, true),

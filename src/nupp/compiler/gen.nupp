@@ -5647,7 +5647,13 @@ function gen.generate(
         -- Anything without the `@` is a library name for the platform loader to
         -- find, which is what an ordinary `cdef ... from` means and is left
         -- exactly as it was.
-        code = "const __nuppLibCache = {}; const function __nuppLib(n) "
+        --
+        -- The cache is process-global because nothing calls `__nuppLib` again once a module
+        -- has finished loading. A per-chunk cache becomes unreachable at that point, and a
+        -- resolved FFI function pointer does not retain the clib it came from, so the first
+        -- collection unloads the library under every pointer already handed out.
+        code = "const __nuppLibCache = _G.__nuppLibCache or {}; "
+            .. "_G.__nuppLibCache = __nuppLibCache; const function __nuppLib(n) "
             .. "local l = __nuppLibCache[n] if not l then "
             .. "local rel = n:match('^@(.+)$') "
             .. "if rel then "
