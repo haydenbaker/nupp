@@ -2135,11 +2135,20 @@ function declare.install(
             -- `is`.
             for _, e in ipairs(stat.entries) do
                 if e.kind == "satisfiesDecl" then
-                    if n.predicate then
-                        c.diag("NUPP2122", e, ("%s already declares how it is matched"):format(n.name), nil, {
-                            help = "combine the tests with `and`"
-                        })
+                    local at = cst.firstToken(e)
+                    local site = ("%s:%d:%d"):format(
+                        c.filename or "?", at and at.line or 0, at and at.col or 0
+                    )
+                    if n.predicate and n.predicateSite ~= site then
+                        c.diag(
+                            "NUPP2122",
+                            e,
+                            ("%s already declares how it is matched"):format(n.name),
+                            nil,
+                            {help = "combine the tests with `and`"}
+                        )
                     else
+                        n.predicateSite = site
                         checkRefinement(stat, n, e)
                     end
                 end

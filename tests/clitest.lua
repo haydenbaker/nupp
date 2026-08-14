@@ -257,6 +257,33 @@ local function captureAt(directory, argv)
    return out, ok
 end
 
+function M.checkingOneFileTwiceDoesNotDuplicateItsRefinement()
+   local dir = os.tmpname()
+   os.remove(dir)
+   assert(os.execute("mkdir -p '" .. dir .. "'") == 0)
+   local source = assert(io.open(dir .. "/tick.nupp", "wb"))
+   source:write(table.concat({
+      "local m = {}",
+      "",
+      "interface m.Tick",
+      "    kind: string",
+      "    tick: number",
+      "",
+      "    satisfies |self| -> self.kind == \"tick\"",
+      "end",
+      "",
+      "return m",
+   }, "\n"), "\n")
+   source:close()
+
+   local once = captureAt(dir, "check tick.nupp")
+   assert(once == "", "one copy checks clean:\n" .. once)
+   local twice = captureAt(dir, "check tick.nupp tick.nupp")
+   assert(not twice:find("NUPP2122", 1, true),
+      "naming one file twice must not duplicate its refinement:\n" .. twice)
+   os.execute("rm -rf '" .. dir .. "'")
+end
+
 function M.exportCEmitsTheCanonicalTypedHeader()
    local dir = os.tmpname()
    os.remove(dir)
