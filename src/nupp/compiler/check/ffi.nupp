@@ -298,7 +298,39 @@ function ffi.install(c: state.Checker): ffi.Intrinsic
                 parts[#parts + 1] = name .. ":" .. (byValue and ("$" .. spelling) or spelling)
                 printed[#printed + 1] = name .. ":" .. (expand(fieldType) or spelling)
                 if byValue then
-                    nested[#nested + 1] = elementOf and (elementOf as T.Nominal).name or spelling
+                    -- Where the ctype is bound, which is not what it is spelled. `cName`
+                    -- answers a struct with its declaration name because that is what
+                    -- belongs in a fingerprint, and a qualified or nested declaration
+                    -- hangs its ctype off the table it was attached to: `struct m.Inner`
+                    -- is bound as `m.Inner` and nothing is bound as `Inner`. Passing the
+                    -- spelling made the emitted call read an undefined global, so the
+                    -- helper sized nil -- and only for a qualified declaration, which is
+                    -- how every struct a module exports is written.
+                    const held = (elementOf or fieldType) as T.Nominal
+                    const path = (held.runtimePath or held.name) as string
+                    -- That expression is emitted here, so its root has to be bound here.
+                    -- A struct declared in another module is bound under that module's
+                    -- own local name, which names nothing at this site, so say so now
+                    -- rather than indexing a nil global at run time. Resolving it also
+                    -- records the read, without which `unused-binding` would advise
+                    -- deleting the binding the emitted call depends on.
+                    const root = (path:match("^([^.]+)") or path) as string
+                    if c.lookupEntry(root) == nil then
+                        c.diag(
+                            "NUPP2402",
+                            node,
+                            ("field %q of %s holds %s by value, whose ctype is not in scope here")
+                                :format(name, subject.name, held.name),
+                            nil,
+                            {
+                                help = "a layout needs the nested struct's ctype, and only "
+                                    .. "the module that declares it has one bound; ask for "
+                                    .. "the layout there, or hold a pointer instead",
+                            }
+                        )
+                        return T.any
+                    end
+                    nested[#nested + 1] = path
                 end
             end
             if #parts == 0 then

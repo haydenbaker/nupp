@@ -127,6 +127,55 @@ return layoutof(Outer)
       "the whole struct")
 end
 
+function M.aQualifiedNestedStructIsSizedFromItsCtype()
+   -- The nested case above holds a *local* struct, whose ctype is bound under the
+   -- same name the layout spells it with. A qualified declaration is not: `struct
+   -- m.Inner` puts its ctype on the module table, so handing the helper the spelling
+   -- named nothing and it sized nil. Every struct a module exports is written this
+   -- way, so the case that worked was the narrower one.
+   local l = runs([[
+local m = {}
+
+struct m.Inner
+    a: float
+    b: float
+end
+
+struct m.Outer
+    inner: m.Inner
+    w: float
+end
+return layoutof(m.Outer)
+]], "Outer")
+   local inner = ffi.typeof("struct { float a; float b; }")
+   assertEq(l.fields[1].name, "inner", "the nested field")
+   assertEq(l.fields[1].size, ffi.sizeof(inner), "sized from the ctype")
+   assertEq(l.fields[1].ctype, "Inner", "and reported by its declared name")
+   assertEq(l.size, ffi.sizeof(ffi.typeof("struct { $ inner; float w; }", inner)),
+      "the whole struct")
+end
+
+function M.aQualifiedStructArrayIsSizedFromItsElementCtype()
+   -- The same for an inline array of them, which reaches the other branch.
+   local l = runs([[
+local m = {}
+
+struct m.Inner
+    a: float
+    b: float
+end
+
+struct m.Held
+    inner: m.Inner[3]
+    w: float
+end
+return layoutof(m.Held)
+]], "Held")
+   local inner = ffi.typeof("struct { float a; float b; }")
+   assertEq(l.fields[1].size, ffi.sizeof(inner) * 3, "three of them, inline")
+   assertEq(l.fields[1].ctype, "Inner[3]", "reported with its count")
+end
+
 function M.aPointerKeepsItsPointeeInTheSpelling()
    -- Every pointer is one pointer wide, so the size does not need the pointee --
    -- but the pointee is what tells two layouts apart, so it stays in the spelling.
@@ -205,6 +254,32 @@ return layoutof(Point)
    assert(found, "a record is a table and has no C layout")
    assert(found.help and found.help:find("record", 1, true),
       "and the message says why")
+end
+
+function M.anotherModulesStructHeldByValueIsRefused()
+   -- A layout needs the nested struct's ctype, and it is bound only under the local
+   -- name of the module that declares it. That name means nothing here, so the
+   -- emitted call would have indexed a nil global; refusing it says so at the call
+   -- site instead. A pointer needs no ctype and stays allowed.
+   local found = nil
+   for _, d in ipairs(diagnostics([[
+local inner = require("tests.fixtures.layoutinner")
+
+local m = {}
+
+struct m.Outer
+    tag: inner.Span
+    extra: uint32
+end
+
+return layoutof(m.Outer)
+]])) do
+      if d.code == "NUPP2402" then found = d end
+   end
+   assert(found, "another module's struct held by value has no reachable ctype")
+   assert(found.msg:find("Span", 1, true), "the message names the struct: " .. found.msg)
+   assert(found.help and found.help:find("pointer", 1, true),
+      "and points at the way round it")
 end
 
 function M.aNonStructArgumentIsRefused()

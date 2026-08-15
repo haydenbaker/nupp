@@ -1,0 +1,10 @@
+--- A struct another module can hold, for the layout tests.
+local held = {}
+
+--- Two counts, as a span into somewhere else.
+struct held.Span
+    offset: uint32
+    length: uint32
+end
+
+return held
