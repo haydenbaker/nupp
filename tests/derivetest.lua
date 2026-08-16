@@ -637,4 +637,25 @@ return marker .. ":" .. (new First(value = 1)):debug()
    assertEq(result, "first:First { value = 1 }")
 end
 
+-- The declared integer width travels in the schema.
+--
+-- JSON writes int8 and integer the same way, so this codec never needs the difference. A
+-- format reading the schema does: without the width a reader cannot tell that a field holds
+-- at most 127, and a document saying 300 for it is accepted without complaint.
+function M.theSchemaKeepsTheDeclaredIntegerWidth()
+   local result = run([[
+@derive(nupp.derive.JSON)
+local record Widths
+    small: int8
+    wide: integer
+    unsigned: uint16
+end
+local key = rawget(Widths, "__nuppDeriveKey")
+local fields = _G.nupp.__derive.types[key].schema.data.json.fields
+return fields[1].jsonType.width .. "," .. fields[2].jsonType.width .. "," ..
+    fields[3].jsonType.width
+]])
+   assertEq(result, "int8,integer,uint16", "the declared widths")
+end
+
 return M

@@ -140,7 +140,11 @@ local comptime function jsonSpec(T: type, contract: type): any
             or value.name == "uint16"
             or value.name == "uint32"
         then
-            return {kind = "integer"}
+            -- The declared width travels with the kind. JSON writes every one of these the
+            -- same way, so the codec here ignores it, but the schema is what a format reads
+            -- to know what it may hold: without the width a reader cannot tell an int8 from
+            -- an integer, and a document saying 300 for an int8 field is accepted.
+            return {kind = "integer", width = value.name}
         end
     elseif value.kind == "array" then
         local item = jsonSpec(value.element, contract)
