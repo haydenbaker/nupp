@@ -144,8 +144,8 @@ end
 --- what it cannot. This one refuses only what no format could describe, so it keeps the
 --- key type of a map and the widths JSON has no way to write. A format reading this is
 --- expected to decline what it cannot represent -- that judgement is the format's, and
---- putting it here is what made every reader of a description a reader of JSON's opinion
---- of it.
+--- putting it here is what made every reader of a description a reader of JSON's
+--- opinion of it.
 local comptime function typeSpec(T: type, contract: type): any
     local inner = optional(T)
     if inner ~= nil then
@@ -182,8 +182,8 @@ local comptime function typeSpec(T: type, contract: type): any
         return item and {kind = "array", value = item} or nil
     elseif value.kind == "map" then
         -- The key travels. JSON drops everything but a string key and so wrote none of
-        -- them down, which left a reader unable to tell a map it could carry from one it
-        -- could not without walking the declared type a second time.
+        -- them down, which left a reader unable to tell a map it could carry from one
+        -- it could not without walking the declared type a second time.
         local key = typeSpec(value.readKey, contract)
         local item = key and typeSpec(value.readValue, contract) or nil
         return item and {kind = "map", key = key, value = item} or nil
@@ -222,7 +222,9 @@ local comptime function typeSpec(T: type, contract: type): any
             end
             names[index] = memberDetail.value
         end
-        if literals then return {kind = "enum", values = names} end
+        if literals then
+            return {kind = "enum", values = names}
+        end
         if #members > 0 then
             local first = detail(members[1])
             local firstNominal = first.nominal
@@ -238,8 +240,10 @@ local comptime function typeSpec(T: type, contract: type): any
                             and nominal ~= nil
                             and nominal.kind == "record"
                             and nominal.deriveKey ~= nil
-                            and nupp.derive.claims(member, contract)
-                        then
+                            and nupp.derive.claims(
+                            member,
+                            contract
+                        ) then
                             for _, field in ipairs(nominal.fields or {}) do
                                 if field.name == candidate.name then
                                     tagged = field
@@ -260,19 +264,22 @@ local comptime function typeSpec(T: type, contract: type): any
                             break
                         end
                         seen[tag.value] = true
-                        -- What was written on this arm's tag field travels with the arm.
-                        -- A format needs it to know what the discriminant is called in a
-                        -- document, and each arm carries its own rather than one being
-                        -- taken for all: whether they have to agree is the format's rule,
-                        -- and JSON's answer is not every format's.
-                        choices[tag.value] = {
+                        -- What was written on this arm's tag field travels with the
+                        -- arm. A format needs it to know what the discriminant is
+                        -- called in a document, and each arm carries its own rather
+                        -- than one being taken for all: whether they have to agree is
+                        -- the format's rule, and JSON's answer is not every format's.
+                        choices[
+                            tag.value
+                        ] = {
                             kind = "record",
                             typeKey = nominal.deriveKey,
                             tagAnnotations = annotationsOf(tagged.annotations),
                         }
                     end
-                    -- No encoded name for the tag: what a union's discriminant is called in a
-                    -- document is the format's to decide, from the annotations above.
+                    -- No encoded name for the tag: what a union's discriminant is
+                    -- called in a document is the format's to decide, from the
+                    -- annotations above.
                     if valid then
                         return {kind = "union", tagField = candidate.name, choices = choices}
                     end
@@ -306,16 +313,17 @@ end
 
 --- What JSON can carry, read off the description rather than walked for a second time.
 ---
---- This used to be its own traversal of the declaration, and 59% of its lines were the same
---- lines as `typeSpec` above: two answers to "what is this type" that had to agree about a
---- nested record, an optional and a tagged union, in one file, forever. It reads the
---- description instead, so there is one traversal and this decides only what JSON does about
---- what it finds.
+--- This used to be its own traversal of the declaration, and 59% of its lines were the
+--- same lines as `typeSpec` above: two answers to "what is this type" that had to agree
+--- about a nested record, an optional and a tagged union, in one file, forever. It
+--- reads the description instead, so there is one traversal and this decides only what
+--- JSON does about what it finds.
 ---
---- What it decides is the whole difference between a description and a codec's opinion of
---- one. A map keyed by anything but a string, and an integer wider than a double can hold
---- exactly, are refused here -- by the format, at its own boundary -- rather than going
---- unrecorded and leaving every other reader of the description to inherit the refusal.
+--- What it decides is the whole difference between a description and a codec's opinion
+--- of one. A map keyed by anything but a string, and an integer wider than a double can
+--- hold exactly, are refused here -- by the format, at its own boundary -- rather than
+--- going unrecorded and leaving every other reader of the description to inherit the
+--- refusal.
 local comptime function jsonFrom(spec: any): any
     if spec == nil then
         return nil
@@ -330,13 +338,11 @@ local comptime function jsonFrom(spec: any): any
         return {kind = "optional", value = value}
     elseif kind == "literal" then
         return {kind = "literal", value = spec.value}
-    elseif kind == "nil" or kind == "boolean" or kind == "string" or kind == "number"
-        or kind == "float"
-    then
+    elseif kind == "nil" or kind == "boolean" or kind == "string" or kind == "number" or kind == "float" then
         return {kind = kind}
     elseif kind == "integer" then
-        -- A double holds every integer up to 2^53 exactly and no more, so the two 64-bit
-        -- widths are the ones JSON cannot promise to carry back unchanged.
+        -- A double holds every integer up to 2^53 exactly and no more, so the two
+        -- 64-bit widths are the ones JSON cannot promise to carry back unchanged.
         if spec.width == "int64" or spec.width == "uint64" then
             return nil
         end
@@ -354,8 +360,9 @@ local comptime function jsonFrom(spec: any): any
 
         return {kind = "array", value = item}
     elseif kind == "map" then
-        -- A JSON object's keys are strings. The description keeps the declared key type,
-        -- which is how a reader tells a map this format may carry from one it may not.
+        -- A JSON object's keys are strings. The description keeps the declared key
+        -- type, which is how a reader tells a map this format may carry from one it may
+        -- not.
         local key = spec.key
         if key == nil or key.kind ~= "string" then
             return nil
@@ -389,9 +396,9 @@ local comptime function jsonFrom(spec: any): any
 
         return {kind = "shape", fields = fields, unknown = "reject"}
     elseif kind == "union" then
-        -- One key discriminates a union in a document, so every arm has to agree what that
-        -- key is called. The description carries what each arm wrote on its own tag field
-        -- and leaves the rule to the format; this is the rule.
+        -- One key discriminates a union in a document, so every arm has to agree what
+        -- that key is called. The description carries what each arm wrote on its own
+        -- tag field and leaves the rule to the format; this is the rule.
         local choices, encoded = {}, nil
         for value, arm in pairs(spec.choices) do
             local named = jsonName(arm.tagAnnotations)
@@ -489,15 +496,17 @@ comptime function derive.Schema(info: nupp.derive.Info): nupp.derive.Result<nupp
             )
         end
         local defaultField = field as any
-        -- Not `hasDefault and defaultValue or nil`: a table default is an opaque comptime
-        -- value, and a logical operator may not observe one. A scalar folded and a
-        -- `{string} = {}` did not, so the derive reported NUPP2411 against the
+        -- Not `hasDefault and defaultValue or nil`: a table default is an opaque
+        -- comptime value, and a logical operator may not observe one. A scalar folded
+        -- and a `{string} = {}` did not, so the derive reported NUPP2411 against the
         -- declaration that used it rather than against the line here.
         local declared = nil
         if defaultField.hasDefault then
             declared = defaultField.defaultValue
         end
-        fields[index] = {
+        fields[
+            index
+        ] = {
             name = field.name,
             type = spec,
             annotations = annotationsOf(field.annotations),
@@ -508,14 +517,9 @@ comptime function derive.Schema(info: nupp.derive.Info): nupp.derive.Result<nupp
 
     -- No members. A description is not a capability, and generating one would spend a
     -- record's member budget on functions no reader of the description ever calls.
+
     return nupp.derive.implement{
-        data = {
-            schema = {
-                name = info.name,
-                fields = fields,
-                annotations = annotationsOf(info.annotations),
-            },
-        },
+        data = {schema = {name = info.name, fields = fields, annotations = annotationsOf(info.annotations),},},
     }
 end
 
