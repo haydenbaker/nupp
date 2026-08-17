@@ -183,6 +183,33 @@ function M.genericPreservationMovesCapabilitiesIntoAggregateResults()
    }, "\n")), "NUPP2606 NUPP2602", "a relation cannot guess between repeated components or duplicate a move")
 end
 
+-- `assert` is declared `function<T>(takes v: T?, msg: any?): T preserves v`, and
+-- until the source's nil arm was narrowed away no program could write that shape:
+-- the relation looked for the whole `T?` inside a plain `T` and found nothing. A
+-- nil source carries no capability, so the arm that remains carries all of it.
+function M.genericPreservationNarrowsAnOptionalSource()
+   assertClean(table.concat({
+      RESOURCE,
+      "local function must<T>(takes value: T?, problem: string?): T preserves value",
+      "   if value == nil then error(problem or \"none\") end",
+      "   return value",
+      "end",
+      "local held = must(resource_new())",
+      "drop(held)",
+   }, "\n"))
+
+   -- The narrowing selects an arm; it does not excuse a result that drops one.
+   assertEq(codes(table.concat({
+      "local record Pair<T>",
+      "   left: T",
+      "   right: T",
+      "end",
+      "local function ambiguous<T>(takes value: T?): Pair<T> preserves value",
+      "   return new Pair(left = value, right = value)",
+      "end",
+   }, "\n")), "NUPP2606 NUPP2602", "an optional source is still held to one unambiguous component")
+end
+
 function M.genericPreservationReducesIdentityMappedResults()
    assertClean(table.concat({
       "local type View<T> = {readonly [K in keyof T]: T.[K]}",

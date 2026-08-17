@@ -2171,7 +2171,28 @@ end
 --- The unique path at which `source` occurs in `payload`, including an empty scalar
 --- path. Nil means the shape contains no such component or contains it ambiguously.
 function types.preservationPath(payload: types.Type, source: types.Type): {string}?
-    return preservedPath(payload, types.unwrapOwnership(source))
+    local target = types.unwrapOwnership(source)
+    local path = preservedPath(payload, target)
+    if path then
+        return path
+    end
+    -- An optional source whose result is the arm that is not nil: what `assert`
+    -- does, and the shape a checked accessor writes. A nil source carries no
+    -- capability at all, so the arm that remains carries the whole of it, and
+    -- narrowing to that arm conserves rather than divides the obligation.
+    if target.tag == "union" then
+        local rest = {}
+        for _, member in ipairs(target.members) do
+            if member ~= types.nil_ then
+                rest[#rest + 1] = member
+            end
+        end
+        if #rest > 0 and #rest < #target.members then
+            return preservedPath(payload, types.union(rest))
+        end
+    end
+
+    return nil
 end
 
 local function packTailId(tail: any): string
