@@ -639,23 +639,87 @@ end
 
 -- The declared integer width travels in the schema.
 --
--- JSON writes int8 and integer the same way, so this codec never needs the difference. A
+-- JSON writes int32 and integer the same way, so this codec never needs the difference. A
 -- format reading the schema does: without the width a reader cannot tell that a field holds
--- at most 127, and a document saying 300 for it is accepted without complaint.
+-- at most 2147483647, and a document saying 5000000000 for it is accepted without
+-- complaint. The narrow widths describe physical storage and cannot back a table field, so
+-- these three are what a record can actually ask for.
 function M.theSchemaKeepsTheDeclaredIntegerWidth()
    local result = run([[
 @derive(nupp.derive.JSON)
 local record Widths
-    small: int8
+    small: int32
     wide: integer
-    unsigned: uint16
+    unsigned: uint32
 end
 local key = rawget(Widths, "__nuppDeriveKey")
 local fields = _G.nupp.__derive.types[key].schema.data.json.fields
 return fields[1].jsonType.width .. "," .. fields[2].jsonType.width .. "," ..
     fields[3].jsonType.width
 ]])
-   assertEq(result, "int8,integer,uint16", "the declared widths")
+   assertEq(result, "int32,integer,uint32", "the declared widths")
+end
+
+-- What a format needs from a declaration is a description of it, and the only way to get
+-- one used to be to derive a codec and read what it left behind. That made every format a
+-- dependent of JSON, spent three of the six generated members on functions the format
+-- never called, and handed it JSON's opinion of the type rather than the type.
+function M.theSchemaDeriveDescribesWhatJSONWillNotCarry()
+   local result = run([[
+@derive(nupp.derive.Schema)
+local record Held
+    counts: {[integer]: int64}
+    level: "warn" | "info"
+end
+local key = rawget(Held, "__nuppDeriveKey")
+local fields = _G.nupp.__derive.types[key].schema.data.schema.fields
+local counts = fields[1].type
+return counts.kind .. "<" .. counts.key.kind .. ":" .. counts.key.width .. ","
+    .. counts.value.width .. "> " .. fields[2].type.kind
+]])
+   -- A map keyed by anything but a string and a width past 53 bits are both things JSON
+   -- refuses, and refusing them is the format's judgement rather than the description's.
+   assertEq(result, "map<integer:integer,int64> enum", "the key type and the width survive")
+end
+
+-- The answer to a format wanting configuration on a type that another format already
+-- annotates. Neither library knows the other exists, and the description carries both.
+function M.theSchemaDeriveCarriesAnnotationsItDoesNotUnderstand()
+   local result = run([[
+@annotation(targets = {"field"})
+local record wire
+    tag: integer
+end
+
+@derive(nupp.derive.Schema, nupp.derive.JSON)
+local record Tagged
+    @wire(tag = 7)
+    @json(name = "_d")
+    d: string
+end
+local key = rawget(Tagged, "__nuppDeriveKey")
+local fields = _G.nupp.__derive.types[key].schema.data.schema.fields
+local out = {}
+for _, item in ipairs(fields[1].annotations) do
+    out[#out + 1] = item.name .. "=" .. tostring(item.arguments.tag or item.arguments.name)
+end
+return table.concat(out, " ")
+]])
+   assertEq(result, "wire=7 json=_d", "both annotations, in the order written")
+end
+
+-- Deriving a description costs none of the six, which is the point of it generating
+-- nothing: a record can be described and still afford the members it wanted.
+function M.theSchemaDeriveGeneratesNoMembers()
+   local source = [[
+@derive(nupp.derive.Schema, nupp.derive.JSON, nupp.derive.Debug)
+local record Plain
+    id: integer
+    name: string
+end
+return Plain
+]]
+   assertEq(#errorsOf(source), 0, "three providers at once stay inside the budget")
 end
 
 return M

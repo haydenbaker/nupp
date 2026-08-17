@@ -552,6 +552,35 @@ record nupp.derive
     --- ```
     JSON: Provider
 
+    --- Publishes a structural description of the declaration and generates nothing.
+    ---
+    --- What a format needs in order to read a type is a description of it, and until this
+    --- existed the only way to obtain one was to derive a codec and read the description
+    --- it left behind -- which made every format depend on JSON, spend three of the
+    --- record's six generated members on functions it never called, and inherit JSON's
+    --- opinion about what a type may hold. This describes the declaration in terms no
+    --- format owns: map keys survive, so do the integer widths JSON cannot write, and
+    --- every annotation is carried through in the order it was written, including
+    --- annotations belonging to libraries this one has never heard of.
+    ---
+    --- The description is `data.schema` on the type's derive entry. A format reads it,
+    --- applies its own policy, and refuses what it cannot represent.
+    ---
+    --- ```nupp
+    --- @annotation(targets = {"field"})
+    --- local record wire
+    ---     tag: integer
+    --- end
+    ---
+    --- @derive(nupp.derive.Schema)
+    --- local record Point
+    ---     @wire(tag = 1)
+    ---     x: integer
+    ---     y: integer
+    --- end
+    --- ```
+    Schema: Provider
+
     --- Semantic configuration visible to providers as `Info` annotations.
     ---
     --- Each of these is the checked shape of one field annotation. A provider reads
@@ -1310,6 +1339,15 @@ end
 --- Values with deterministic compiler-generated debug formatting.
 interface nupp.Debug
     debug: function(self): string
+end
+
+--- Types that publish a structural description any format can read.
+---
+--- It requires nothing, because a description is not a capability: `nupp.derive.Schema`
+--- generates no members and the answer it produces is data. What the interface is for is
+--- the question `nupp.derive.claims` answers -- whether a field's type is itself
+--- described, and so whether a description may refer to it rather than inline it.
+interface nupp.Described
 end
 
 --- JSON, UTF-8, UUIDs, hashes and checksums.

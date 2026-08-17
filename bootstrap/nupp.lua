@@ -33,6 +33,7 @@ _G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppD
 
 
 
+
 const nupp = { }
 return nupp
 
@@ -730,6 +731,226 @@ false }, bitset.Bitset)
 end
 
 return bitset
+
+end
+package.preload["nupp._trace"] = function(...)
+_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath);
+
+
+
+
+
+
+
+
+local vmdef = require ( "jit.vmdef" )
+
+local trace = { }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+trace . CATALOG_VERSION = 1
+trace . CATALOG_ID = "nupp-trace-reasons-v1"
+trace . PINNED_LUAJIT_REVISION = "1edc3e52b67eaf6ce5f809be8e17d6862594b8bc"
+trace . PINNED_LUAJIT_VERSION = 1785763465
+
+local records
+
+= {
+{
+id = "jit/loop-function-construction" ,
+class = "blocker" ,
+opcodes = { FNEW = true } ,
+source = { [ "jit-loop-closure" ] = true , [ "loop-invariant-closure" ] = true } ,
+explanation = "LuaJIT has no recorder for constructing a function" ,
+repair = "declare one function outside the loop and pass what varies to it" ,
+lint = "NUPP2515" ,
+contractSeverity = "error" ,
+} ,
+{
+id = "jit/loop-upvalue-close" ,
+class = "blocker" ,
+opcodes = { UCLO = true } ,
+explanation = "LuaJIT has no recorder for closing an upvalue" ,
+repair = "move the captured lifetime outside the repeated region" ,
+contractSeverity = "error" ,
+} ,
+{
+id = "jit/ffi-vararg-policy" ,
+class = "risk" ,
+source = { [ "jit-boundary" ] = true } ,
+explanation = "this variadic FFI form depends on argument types and the target ABI" ,
+repair = "move the call behind an explicit jit.off boundary when it is not a hot operation" ,
+lint = "NUPP2514" ,
+contractSeverity = "error" ,
+} ,
+{
+id = "jit/ffi-callback" ,
+class = "risk" ,
+source = { [ "jit-callback" ] = true } ,
+explanation = "a C call that re-enters Lua through this callback cannot remain on a trace" ,
+repair = "disable the callback and its calling boundary with jit.off" ,
+lint = "NUPP2502" ,
+contractSeverity = "error" ,
+} ,
+{
+id = "jit/disabled-callee" ,
+class = "blocker" ,
+explanation = "the resolved callee is explicitly disabled with jit.off" ,
+repair = "remove @jit from the caller or keep the disabled call outside its checked hot path" ,
+contractSeverity = "error" ,
+} ,
+{
+id = "jit/dynamic-call" ,
+class = "risk" ,
+explanation = "the call target is dynamic, so its bytecode recordability is unknown" ,
+} ,
+{ id = "jit/expected-loop-leave" , class = "stop" , runtime = { "leaving loop in root trace" } } ,
+{ id = "jit/expected-inner-loop" , class = "stop" , runtime = { "inner loop in root trace" } } ,
+{ id = "jit/expected-down-recursion" , class = "stop" , runtime = { "down-recursion, restarting" } } ,
+{ id = "jit/expected-up-recursion" , class = "stop" , runtime = { "up-recursion" } } ,
+{ id = "jit/retry-recording" , class = "stop" , runtime = { "retry recording" } } ,
+{ id = "jit/runtime-blacklisted" , class = "risk" , runtime = { "blacklisted" } } ,
+{ id = "jit/runtime-trace-too-short" , class = "stop" , runtime = { "trace too short" } } ,
+{ id = "jit/runtime-trace-too-long" , class = "risk" , runtime = { "trace too long" } } ,
+{ id = "jit/runtime-trace-too-deep" , class = "risk" , runtime = { "trace too deep" } } ,
+{ id = "jit/runtime-too-many-snapshots" , class = "risk" , runtime = { "too many snapshots" } } ,
+{ id = "jit/runtime-loop-unroll-limit" , class = "risk" , runtime = { "loop unroll limit reached" } } ,
+{ id = "jit/runtime-call-unroll-limit" , class = "risk" , runtime = { "call unroll limit reached" } } ,
+{ id = "jit/runtime-disabled-callee" , class = "blocker" , runtime = { "JIT compilation disabled for function" } } ,
+{ id = "jit/runtime-ffi-call" , class = "risk" , runtime = { "NYI: unsupported C function type" } } ,
+{ id = "jit/runtime-ffi-conversion" , class = "risk" , runtime = { "NYI: unsupported C type conversion" } } ,
+{ id = "jit/runtime-type-instability" , class = "risk" , runtime = { "persistent type instability" } } ,
+{
+id = "jit/runtime-machine-code-limit" ,
+class = "risk" ,
+runtime = { "machine code too long" , "hit mcode limit (retrying)" , "failed to allocate mcode memory" , }
+} ,
+{ id = "jit/runtime-recorder-error" , class = "risk" , runtime = { "error thrown or hook called during recording" } } ,
+{ id = "jit/runtime-unknown" , class = "risk" } ,
+}
+
+local byId , byOpcode , bySource , byRuntime = { } , { } , { } , { }
+for _ , record in ipairs ( records ) do
+byId [ record . id ] = record
+for opcode in pairs ( record . opcodes or { } ) do
+byOpcode [ opcode ] = record
+end
+for source in pairs ( record . source or { } ) do
+bySource [ source ] = record
+end
+for _ , format in ipairs ( record . runtime or { } ) do
+byRuntime [ format ] = record
+end
+end
+
+local function smallDigest ( value )
+local digest = 2166136261
+for index = 1 , # value do
+digest = bit . tobit ( bit . bxor ( digest , value : byte ( index ) ) * 16777619 )
+end
+
+return ( "%08x" ) : format ( bit . band ( digest , 0xffffffff ) )
+end
+
+function trace . profile ( )
+local status = { jit . status ( ) }
+local flags = { }
+for index = 2 , # status do
+flags [ # flags + 1 ] = tostring ( status [ index ] )
+end
+table . sort ( flags )
+
+
+
+local version = math . floor ( tonumber ( jit . version : match ( "LuaJIT 2%.1%.(%d+)" ) ) or jit . version_num )
+local revision = version == trace . PINNED_LUAJIT_VERSION and trace . PINNED_LUAJIT_REVISION or "external:" .. tostring (
+version
+)
+local bytecodeSchema = smallDigest ( vmdef . bcnames )
+local id = table . concat ( { revision , jit . arch , jit . os , table . concat ( flags , "," ) , bytecodeSchema } , "|" )
+
+return {
+id = id ,
+luajitRevision = revision ,
+luajitVersion = version ,
+architecture = jit . arch ,
+operatingSystem = jit . os ,
+enabledRecorderFeatures = flags ,
+bytecodeSchema = bytecodeSchema ,
+supported = revision == trace . PINNED_LUAJIT_REVISION ,
+}
+end
+
+function trace . reason ( id )
+return byId [ id ]
+end
+
+function trace . forOpcode ( opcode )
+return byOpcode [ opcode ]
+end
+
+function trace . forSource ( source )
+return bySource [ source ]
+end
+
+function trace . opcodeName ( opcode )
+local start = opcode * 6 + 1
+return ( vmdef . bcnames : sub ( start , start + 5 ) : gsub ( "%s+$" , "" ) )
+end
+
+function trace . runtime ( errorCode , errorArg )
+if not errorCode then
+return byId [ "jit/runtime-unknown" ] , "abort"
+end
+local format = vmdef . traceerr [ errorCode ]
+if not format then
+return byId [ "jit/runtime-unknown" ] , "error " .. tostring ( errorCode )
+end
+if format : find ( "NYI: bytecode" , 1 , true ) and type ( errorArg ) == "number" then
+local opcode = trace . opcodeName ( errorArg )
+return byOpcode [ opcode ] or byId [ "jit/runtime-unknown" ] , "NYI: bytecode " .. opcode
+end
+local record = byRuntime [ format ] or byId [ "jit/runtime-unknown" ]
+if errorArg == nil then
+return record , format
+end
+local ok , detail = pcall ( string . format , format , errorArg )
+
+return record , ok and detail or format
+end
+
+function trace . records ( )
+local copy = { }
+for index , record in ipairs ( records ) do
+copy [ index ] = record
+end
+
+return copy
+end
+
+return trace
 
 end
 package.preload["nupp.compiler"] = function(...)
@@ -2014,6 +2235,7 @@ end
 
 
 
+
 function analysis . queries ( facts )
 if not facts or not facts . byDefinition then
 return nil
@@ -2400,8 +2622,14 @@ omitEmpty = member ( "omitEmpty" , optional ( typesApi . boolean ) , true ) ,
 json . memberOrder = { "unknown" , "name" , "omit" , "omitEmpty" }
 
 local aot = registry : get ( "aot" )
-aot . members = { simd = member ( "simd" , optional ( typesApi . literal ( true , typesApi . boolean ) ) , true ) , }
-aot . memberOrder = { "simd" }
+
+
+
+
+
+
+aot . members = { lanes = member ( "lanes" , optional ( typesApi . boolean ) , true ) , }
+aot . memberOrder = { "lanes" }
 
 local debug = registry : get ( "debug" )
 debug . members = {
@@ -2744,6 +2972,8270 @@ return style . severity [ name or "error" ] or style . severity . error or PLAIN
 end
 
 return ansi
+
+end
+package.preload["nupp.compiler.aot.admit"] = function(...)
+_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+local scalar = require ( "nupp.compiler.scalar_intrinsics" )
+
+local admit = { }
+
+
+
+
+
+
+admit . STORAGE = { [ "float" ] = "f32" , [ "int32" ] = "i32" , [ "uint32" ] = "u32" }
+
+
+admit . ARITHMETIC = { [ "+" ] = "add" , [ "-" ] = "sub" , [ "*" ] = "mul" , [ "/" ] = "div" , [ "%" ] = "mod" , [ "^" ] = "pow" , }
+
+
+admit . BITWISE = {
+[ "&" ] = "band" ,
+[ "|" ] = "bor" ,
+[ "~" ] = "bxor" ,
+[ "<<" ] = "lshift" ,
+[ ">>" ] = "rshift" ,
+[ "~>>" ] = "arshift" ,
+}
+
+
+admit . COMPARISON = { [ "<" ] = "lt" , [ "<=" ] = "le" , [ ">" ] = "gt" , [ ">=" ] = "ge" , [ "==" ] = "eq" , [ "~=" ] = "ne" , }
+
+
+admit.Fixed = {} admit.Fixed.__index = admit.Fixed
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+admit . FIXED = ( function ( )
+local byIdentity = { }
+for _ , entry in ipairs ( { setmetatable({ identity =
+"f32.narrow" ,  op =  "narrow_f64_f32" ,  arity =  1 ,  operand =  "f64" ,  result =  "f32" }, admit.Fixed) , setmetatable({ identity =
+"f32.add" ,  op =  "f32_add" ,  arity =  2 ,  operand =  "f32" ,  result =  "f32" }, admit.Fixed) , setmetatable({ identity =
+"f32.sub" ,  op =  "f32_sub" ,  arity =  2 ,  operand =  "f32" ,  result =  "f32" }, admit.Fixed) , setmetatable({ identity =
+"f32.mul" ,  op =  "f32_mul" ,  arity =  2 ,  operand =  "f32" ,  result =  "f32" }, admit.Fixed) , setmetatable({ identity =
+"f32.div" ,  op =  "f32_div" ,  arity =  2 ,  operand =  "f32" ,  result =  "f32" }, admit.Fixed) , setmetatable({ identity =
+"f32.sqrt" ,  op =  "f32_sqrt" ,  arity =  1 ,  operand =  "f32" ,  result =  "f32" }, admit.Fixed) , setmetatable({ identity =
+"f32.min" ,  op =  "f32_min" ,  arity =  2 ,  operand =  "f32" ,  result =  "f32" }, admit.Fixed) , setmetatable({ identity =
+"f32.max" ,  op =  "f32_max" ,  arity =  2 ,  operand =  "f32" ,  result =  "f32" }, admit.Fixed) , setmetatable({ identity =
+"f32.fma" ,  op =  "f32_fma" ,  arity =  3 ,  operand =  "f32" ,  result =  "f32" }, admit.Fixed) , setmetatable({ identity =
+"i32.wrap" ,  op =  "numeric_cast" ,  arity =  1 ,  operand =  "f64" ,  result =  "i32" }, admit.Fixed) , setmetatable({ identity =
+"i32.add" ,  op =  "i32_add" ,  arity =  2 ,  operand =  "i32" ,  result =  "i32" }, admit.Fixed) , setmetatable({ identity =
+"i32.sub" ,  op =  "i32_sub" ,  arity =  2 ,  operand =  "i32" ,  result =  "i32" }, admit.Fixed) , setmetatable({ identity =
+"i32.mul" ,  op =  "i32_mul" ,  arity =  2 ,  operand =  "i32" ,  result =  "i32" }, admit.Fixed) ,
+} ) do
+byIdentity [ entry . identity ] = entry
+end
+
+return byIdentity
+end ) ( )
+
+
+admit.Math = {} admit.Math.__index = admit.Math
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+admit . MATH = ( function ( )
+local byPath = { }
+for _ , entry in ipairs ( { setmetatable({ path =
+"math.sqrt" ,  name =  "sqrt" ,  min =  1 ,  max =  1 }, admit.Math) , setmetatable({ path =
+"math.abs" ,  name =  "abs" ,  min =  1 ,  max =  1 }, admit.Math) , setmetatable({ path =
+"math.floor" ,  name =  "floor" ,  min =  1 ,  max =  1 }, admit.Math) , setmetatable({ path =
+"math.ceil" ,  name =  "ceil" ,  min =  1 ,  max =  1 }, admit.Math) , setmetatable({ path =
+"math.min" ,  name =  "min" ,  min =  2 }, admit.Math) , setmetatable({ path =
+"math.max" ,  name =  "max" ,  min =  2 }, admit.Math) , setmetatable({ path =
+"math.sin" ,  name =  "sin" ,  min =  1 ,  max =  1 }, admit.Math) , setmetatable({ path =
+"math.cos" ,  name =  "cos" ,  min =  1 ,  max =  1 }, admit.Math) , setmetatable({ path =
+"math.tan" ,  name =  "tan" ,  min =  1 ,  max =  1 }, admit.Math) , setmetatable({ path =
+"math.asin" ,  name =  "asin" ,  min =  1 ,  max =  1 }, admit.Math) , setmetatable({ path =
+"math.acos" ,  name =  "acos" ,  min =  1 ,  max =  1 }, admit.Math) , setmetatable({ path =
+"math.atan" ,  name =  "atan" ,  min =  1 ,  max =  1 }, admit.Math) , setmetatable({ path =
+"math.atan2" ,  name =  "atan2" ,  min =  2 ,  max =  2 }, admit.Math) , setmetatable({ path =
+"math.sinh" ,  name =  "sinh" ,  min =  1 ,  max =  1 }, admit.Math) , setmetatable({ path =
+"math.cosh" ,  name =  "cosh" ,  min =  1 ,  max =  1 }, admit.Math) , setmetatable({ path =
+"math.tanh" ,  name =  "tanh" ,  min =  1 ,  max =  1 }, admit.Math) , setmetatable({ path =
+"math.exp" ,  name =  "exp" ,  min =  1 ,  max =  1 }, admit.Math) , setmetatable({ path =
+"math.log" ,  name =  "log" ,  min =  1 ,  max =  2 }, admit.Math) , setmetatable({ path =
+"math.pow" ,  name =  "pow" ,  min =  2 ,  max =  2 }, admit.Math) , setmetatable({ path =
+"math.fmod" ,  name =  "fmod" ,  min =  2 ,  max =  2 }, admit.Math) , setmetatable({ path =
+"math.deg" ,  name =  "deg" ,  min =  1 ,  max =  1 }, admit.Math) , setmetatable({ path =
+"math.rad" ,  name =  "rad" ,  min =  1 ,  max =  1 }, admit.Math) ,
+} ) do
+byPath [ entry . path ] = entry
+end
+
+return byPath
+end ) ( )
+
+
+
+
+
+function admit . fixed ( path )
+local identity = scalar . forPath ( path )
+if identity == nil then
+return nil
+end
+
+return admit . FIXED [ identity ]
+end
+
+
+function admit . math ( path )
+return admit . MATH [ path ]
+end
+
+return admit
+
+end
+package.preload["nupp.compiler.aot.binding"] = function(...)
+_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+local scalarIR = require ( "nupp.compiler.aot.scalar" )
+
+local binding = { }
+
+
+binding . SOURCE_TYPE = { [ "f32" ] = "float" , [ "i32" ] = "int32" , [ "u32" ] = "uint32" }
+
+
+
+binding . ABI_TYPE = { [ "f64" ] = "number" , [ "f32" ] = "float" , [ "u32" ] = "uint32" , [ "i32" ] = "int32" }
+
+
+local function from ( library )
+return "from\"" .. library .. "\""
+end
+
+
+function binding . struct ( layout )
+local lines = { "local struct " .. layout . name }
+for _ , field in ipairs ( layout . fields ) do
+lines [ # lines + 1 ] = "    " .. field . name .. ": " .. tostring ( binding . SOURCE_TYPE [ field . type ] )
+end
+lines [ # lines + 1 ] = "end"
+
+return lines
+end
+
+
+
+
+
+
+function binding . layoutReporters ( symbol , layout , library )
+local prefix = "cdef function " .. symbol .. "_layout_" .. layout . name
+local lines = { prefix .. "_size(): uint64 " .. from ( library ) }
+for _ , field in ipairs ( layout . fields ) do
+lines [ # lines + 1 ] = prefix .. "_offset_" .. field . name .. "(): uint64 " .. from ( library )
+lines [ # lines + 1 ] = prefix .. "_size_" .. field . name .. "(): uint64 " .. from ( library )
+end
+
+return lines
+end
+
+
+
+
+
+
+function binding . layoutChecks ( symbol , layout )
+local name = layout . name .. "Layout"
+local reporter = symbol .. "_layout_" .. layout . name
+
+
+local function agrees ( measured , reported , mismatch )
+local raise = "error(\"native struct " .. mismatch .. " mismatch\", 0)"
+
+return "if " .. measured .. " ~= " .. reported .. " then " .. raise .. " end"
+end
+
+local lines = { "const " .. name .. " = layoutof(" .. layout . name .. ")" }
+lines [ # lines + 1 ] = agrees ( name .. ".size" , reporter .. "_size()" , "layout size" )
+for position , field in ipairs ( layout . fields ) do
+local at = name .. ".fields[" .. tostring ( position ) .. "]"
+lines [ # lines + 1 ] = agrees ( at .. ".offset" , reporter .. "_offset_" .. field . name .. "()" , "field offset" )
+lines [ # lines + 1 ] = agrees ( at .. ".size" , reporter .. "_size_" .. field . name .. "()" , "field size" )
+end
+
+return lines
+end
+
+
+
+
+
+
+function binding . foreign ( program , library )
+local params = { }
+for _ , param in ipairs ( program . params ) do
+if param . kind == "write_span" then
+params [ # params + 1 ] = "exclusive " .. param . name .. ": voidptr"
+elseif param . kind == "read_span" then
+params [ # params + 1 ] = "borrows " .. param . name .. ": voidptr"
+else
+params [ # params + 1 ] = param . name .. ": " .. tostring ( binding . ABI_TYPE [ param . type ] or "int32" )
+end
+end
+params [ # params + 1 ] = "count: uint64"
+
+local lines = { "cdef function " .. program . symbol .. "(" }
+for position , param in ipairs ( params ) do
+lines [ # lines + 1 ] = "    " .. param .. ( position < # params and "," or "" )
+end
+lines [ # lines + 1 ] = ") " .. from ( library )
+
+return lines
+end
+
+
+local function logical ( param )
+local element = param . type : match ( "^struct:(.+)$" ) or binding . SOURCE_TYPE [ param . type ]
+if param . kind == "write_span" then
+return "exclusive " .. param . name .. ": span.WriteSpan<" .. tostring ( element ) .. ">"
+elseif param . kind == "read_span" then
+return "borrows " .. param . name .. ": span.Span<" .. tostring ( element ) .. ">"
+else
+return param . name .. ": " .. tostring ( param . sourceType )
+end
+end
+
+
+
+
+
+function binding . range ( rangeGuard )
+if rangeGuard == nil then
+return { }
+end
+
+local first , last = rangeGuard . first , rangeGuard . last
+local outOfBounds = {
+first .. " < 1" ,
+last .. " > " .. rangeGuard . count .. ".count" ,
+
+first .. " > " .. last .. " + 1" ,
+}
+
+return {
+"    if " .. table . concat ( outOfBounds , " or " ) .. " then" ,
+"        error(\"native range out of bounds\", 2)" ,
+"    end" ,
+}
+end
+
+
+
+
+
+
+
+function binding . spanArguments ( params )
+local lines = { }
+local arguments = { }
+local primary = nil
+for _ , param in ipairs ( params ) do
+if param . kind == "write_span" or param . kind == "read_span" then
+local pointer = "native_" .. param . name
+local count = "native_" .. param . name .. "Count"
+lines [ # lines + 1 ] = "    local " .. pointer .. ", " .. count .. " = " .. param . name .. ":ref()"
+if primary == nil then
+primary = count
+elseif count ~= primary then
+lines [
+# lines + 1
+] = "    if " .. count .. " ~= " .. tostring (
+primary
+) .. " then error(\"native spans have incompatible lengths\", 2) end"
+end
+arguments [ # arguments + 1 ] = pointer .. " as voidptr"
+else
+arguments [ # arguments + 1 ] = param . name
+end
+end
+
+return lines , arguments , primary
+end
+
+
+function binding . wrapper ( program )
+local params = { }
+for position , param in ipairs ( program . params ) do
+params [ position ] = logical ( param )
+end
+
+local lines = { "local function " .. program . name .. "(" }
+for position , param in ipairs ( params ) do
+lines [ # lines + 1 ] = "    " .. param .. ( position < # params and "," or "" )
+end
+lines [ # lines + 1 ] = "): nil"
+for _ , line in ipairs ( binding . range ( program . rangeGuard ) ) do
+lines [ # lines + 1 ] = line
+end
+
+local taken , arguments , primary = binding . spanArguments ( program . params )
+for _ , line in ipairs ( taken ) do
+lines [ # lines + 1 ] = line
+end
+arguments [ # arguments + 1 ] = tostring ( primary )
+lines [ # lines + 1 ] = "    unsafe do"
+lines [ # lines + 1 ] = "        " .. program . symbol .. "(" .. table . concat ( arguments , ", " ) .. ")"
+lines [ # lines + 1 ] = "    end"
+lines [ # lines + 1 ] = "end"
+
+return lines
+end
+
+
+
+function binding . module ( program , library )
+local lines
+
+= { "-- Generated from verified test-only native C IR." , "" , "local span = require(\"nupp.span\")" , "" , }
+
+local function append ( more )
+for _ , line in ipairs ( more ) do
+lines [ # lines + 1 ] = line
+end
+end
+
+local layouts = program . layouts or { }
+for _ , layout in ipairs ( layouts ) do
+append ( binding . struct ( layout ) )
+lines [ # lines + 1 ] = ""
+append ( binding . layoutReporters ( program . symbol , layout , library ) )
+append ( binding . layoutChecks ( program . symbol , layout ) )
+lines [ # lines + 1 ] = ""
+end
+
+append ( binding . foreign ( program , library ) )
+lines [ # lines + 1 ] = ""
+append ( binding . wrapper ( program ) )
+lines [ # lines + 1 ] = ""
+
+local exports = { program . name .. " = " .. program . name }
+for _ , layout in ipairs ( layouts ) do
+exports [ # exports + 1 ] = layout . name .. " = " .. layout . name
+end
+lines [ # lines + 1 ] = "return {" .. table . concat ( exports , ", " ) .. ",}"
+
+return table . concat ( lines , "\n" ) .. "\n"
+end
+
+return binding
+
+end
+package.preload["nupp.compiler.aot.compile"] = function(...)
+_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+local bindingRules = require ( "nupp.compiler.aot.binding" )
+local emit = require ( "nupp.compiler.aot.emit" )
+local intensity = require ( "nupp.compiler.aot.intensity" )
+local lower = require ( "nupp.compiler.aot.lower" )
+local parser = require ( "nupp.compiler.parser" )
+local rewrite = require ( "nupp.compiler.aot.rewrite" )
+local scalarIR = require ( "nupp.compiler.aot.scalar" )
+local text = require ( "nupp.compiler.aot.text" )
+local verify = require ( "nupp.compiler.aot.verify" )
+
+local compile = { }
+
+
+compile.Diagnostic = {} compile.Diagnostic.__index = compile.Diagnostic
+
+
+
+
+
+
+
+compile.Artifacts = {} compile.Artifacts.__index = compile.Artifacts
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function compile . renderDiagnostic ( problem )
+return ( "%s:%d:%d: aot: %s" ) : format ( problem . file , problem . line , problem . column , problem . message )
+end
+
+
+
+local REFUSED = { }
+
+
+
+
+
+
+
+
+
+function compile . lower (
+source ,
+filename ,
+parsed
+)
+local tree = parsed or parser . parse ( source , filename )
+local diagnostics = { }
+if # tree . errors > 0 then
+for _ , problem in ipairs ( tree . errors ) do
+diagnostics [
+# diagnostics + 1
+] = setmetatable({ file =
+filename ,  line =
+problem . line or 1 ,  column =
+problem . col or 1 ,  message =
+"syntax error: " .. problem . msg }, compile.Diagnostic)
+
+end
+
+return nil , diagnostics
+end
+
+local context = setmetatable({ reject =  function ( at , message )
+diagnostics [
+# diagnostics + 1
+] = setmetatable({ file =
+filename ,  line =
+at ~= nil and ( at ) . line or 1 ,  column =
+at ~= nil and ( at ) . column or 1 ,  message =
+message }, compile.Diagnostic)
+
+error ( REFUSED , 0 )
+end }, lower.Context)
+
+
+
+
+local wasChecked = parsed ~= nil
+local ok , program = pcall ( function ( )
+local found = lower . scan ( tree . root , wasChecked )
+if # found . applications == 0 then
+context . reject ( nil , "no @aot function was found" )
+elseif # found . applications > 1 then
+context . reject ( lower . site ( found . applications [ 2 ] . at ) , "one @aot function per file for now" )
+end
+
+return lower . program ( found , found . applications [ 1 ] , wasChecked , context )
+end )
+
+if not ok then
+if program ~= REFUSED then
+error ( program , 0 )
+end
+
+return nil , diagnostics
+end
+
+return verify . program ( program ) , diagnostics
+end
+
+
+
+
+
+
+
+
+function compile . lanes ( program , filename )
+local estimate = intensity . estimate ( program . loop . statements )
+program . intensity = estimate . perByte
+program . operations = estimate . operations
+program . touchedBytes = estimate . bytes
+if program . lanesRequired ~= true and not estimate . worthwhile then
+program . wantsLanes = false
+program . thin = true
+end
+program . lanesDeclined = program . wantsLanes ~= true
+if program . wantsLanes ~= true then
+return
+end
+
+
+
+
+local attempts = rewrite . select ( program )
+local refusals = { }
+for _ , attempt in ipairs ( attempts ) do
+refusals = { }
+for _ , why in ipairs ( attempt . refusals ) do
+refusals [
+# refusals + 1
+] = setmetatable({ file =
+filename ,  line =
+program . loop . source ~= nil and ( program . loop . source ) . line or 1 ,  column =
+program . loop . source ~= nil and ( program . loop . source ) . column or 1 ,  message =
+why }, compile.Diagnostic)
+
+end
+end
+
+if program . lanes == nil then
+program . laneRefusals = refusals
+
+
+program . lanesDeclined = false
+
+return
+end
+
+verify . program ( program )
+end
+
+
+
+
+
+
+function compile . artifacts (
+source ,
+filename ,
+parsed ,
+library
+)
+local lowered , diagnostics = compile . lower ( source , filename , parsed )
+if lowered == nil then
+return nil , diagnostics
+end
+
+local program = lowered
+compile . lanes ( program , filename )
+
+return setmetatable({ program =
+program ,  irText =
+text . program ( program ) ,  c =
+emit . program ( program ) ,  binding =
+bindingRules . module ( program , library ) }, compile.Artifacts)
+, diagnostics
+end
+
+return compile
+
+end
+package.preload["nupp.compiler.aot.emit"] = function(...)
+_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+local lane = require ( "nupp.compiler.aot.lane" )
+local scalarIR = require ( "nupp.compiler.aot.scalar" )
+
+local emit = { }
+
+
+
+
+
+
+emit . BINARY = {
+[ "add" ] = "+" ,
+[ "sub" ] = "-" ,
+[ "mul" ] = "*" ,
+[ "div" ] = "/" ,
+[ "lt" ] = "<" ,
+[ "le" ] = "<=" ,
+[ "gt" ] = ">" ,
+[ "ge" ] = ">=" ,
+[ "eq" ] = "==" ,
+[ "ne" ] = "!=" ,
+[ "and" ] = "&&" ,
+[ "or" ] = "||" ,
+}
+
+
+
+
+
+
+emit . LANE_VERB = {
+[ "add" ] = " + " ,
+[ "sub" ] = " - " ,
+[ "mul" ] = " * " ,
+[ "div" ] = " / " ,
+[ "lt" ] = " < " ,
+[ "le" ] = " <= " ,
+[ "gt" ] = " > " ,
+[ "ge" ] = " >= " ,
+[ "eq" ] = " == " ,
+[ "ne" ] = " != " ,
+}
+
+
+
+
+
+emit . BITWISE = { [ "and" ] = " & " , [ "or" ] = " | " , [ "xor" ] = " ^ " , [ "shl" ] = " << " , [ "shr" ] = " >> " , }
+
+
+emit . SCALAR_C = {
+[ "bool" ] = "bool" ,
+[ "f64" ] = "double" ,
+[ "f32" ] = "float" ,
+[ "i32" ] = "int32_t" ,
+[ "u32" ] = "uint32_t" ,
+}
+
+
+emit . VECTOR_ELEMENT_C = { [ "f64" ] = "double" , [ "f32" ] = "float" , [ "i32" ] = "int32_t" , [ "u32" ] = "uint32_t" , }
+
+
+
+
+
+
+
+function emit . cType ( typeName )
+local scalar = emit . SCALAR_C [ typeName ]
+if scalar ~= nil then
+return scalar
+end
+local layout = typeName : match ( "^ref:(.+)$" )
+if layout ~= nil then
+return "Ks" .. ( layout ) .. " *"
+end
+if typeName : match ( "^[fmiu]%d+x%d+$" ) ~= nil then
+return "ks_" .. typeName
+end
+
+error ( "no C type for " .. tostring ( typeName ) , 0 )
+end
+
+
+
+
+
+
+
+function emit . vectorParts ( vector )
+local element = vector : match ( "^(%a%d+)x" )
+local lanes = tonumber ( vector : match ( "x(%d+)$" ) )
+if element == nil or lanes == nil then
+error ( "not a vector type: " .. tostring ( vector ) , 0 )
+end
+
+return element , lanes
+end
+
+
+
+
+
+function emit . doubleLiteral ( value )
+if value : match ( "^-?%d+$" ) ~= nil then
+return value .. ".0"
+end
+
+return value
+end
+
+
+
+
+
+function emit . scalar ( node )
+local operation = node . op
+
+if operation == "constant" then
+return emit . doubleLiteral ( ( node ) . value )
+elseif operation == "constant_i32" then
+local number = tonumber ( ( node ) . value ) or 0
+
+return "INT32_C(" .. tostring ( math . floor ( number ) ) .. ")"
+elseif operation == "bool" then
+return ( node ) . value and "true" or "false"
+elseif operation == "uniform" then
+return "p_" .. ( node ) . name
+elseif operation == "local" or operation == "helper_param" then
+return ( node ) . cName or ""
+elseif operation == "load" then
+return "p_" .. ( node ) . span .. "[i]"
+elseif operation == "element_ref" then
+return "(&p_" .. ( node ) . span .. "[i])"
+elseif operation == "field_load" then
+local field = node
+
+return "(" .. emit . scalar ( field . object ) .. "->" .. field . field .. ")"
+elseif operation == "neg" then
+return "(-(" .. emit . scalar ( ( node ) . value ) .. "))"
+elseif operation == "not" then
+return "(!(" .. emit . scalar ( ( node ) . value ) .. "))"
+elseif operation == "narrow_f64_f32" then
+return "(float)(" .. emit . scalar ( ( node ) . value ) .. ")"
+elseif operation == "widen_f32_f64" or operation == "int_to_f64" then
+return "((double)" .. emit . scalar ( ( node ) . value ) .. ")"
+elseif operation == "numeric_cast" then
+local target = node . type == "u32" and "uint32_t" or "int32_t"
+
+return "((" .. target .. ")" .. emit . scalar ( ( node ) . value ) .. ")"
+end
+
+local operator = emit . BINARY [ operation ]
+if operator ~= nil then
+local binary = node
+
+return "(" .. emit . scalar ( binary . left ) .. " " .. ( operator ) .. " " .. emit . scalar ( binary . right ) .. ")"
+end
+
+return emit . scalarCall ( node )
+end
+
+
+
+
+
+function emit . scalarCall ( node )
+local operation = node . op
+
+
+
+
+local fixed = { [ "f32_add" ] = "+" , [ "f32_sub" ] = "-" , [ "f32_mul" ] = "*" , [ "f32_div" ] = "/" , }
+local operator = fixed [ operation ]
+if operator ~= nil then
+local binary = node
+
+return "((float)(" .. emit . scalar (
+binary . left
+) .. ") " .. ( operator ) .. " (float)(" .. emit . scalar ( binary . right ) .. "))"
+end
+
+
+local wrapping = { [ "i32_add" ] = "+" , [ "i32_sub" ] = "-" , [ "i32_mul" ] = "*" }
+operator = wrapping [ operation ]
+if operator ~= nil then
+local binary = node
+
+return "((int32_t)(nupp_u32(" .. emit . scalar (
+binary . left
+) .. ") " .. ( operator ) .. " nupp_u32(" .. emit . scalar ( binary . right ) .. ")))"
+end
+
+if operation == "f32_sqrt" then
+return "sqrtf(" .. emit . scalar ( ( node ) . value ) .. ")"
+end
+
+local corrected = { [ "f32_min" ] = "nupp_f32_min" , [ "f32_max" ] = "nupp_f32_max" , [ "f32_fma" ] = "nupp_f32_fma" , }
+local helper = corrected [ operation ]
+if helper ~= nil then
+local parts = { }
+local three = node
+if three . args ~= nil then
+for position , argument in ipairs ( three . args ) do
+parts [ position ] = emit . scalar ( argument )
+end
+else
+local binary = node
+parts [ 1 ] = emit . scalar ( binary . left )
+parts [ 2 ] = emit . scalar ( binary . right )
+end
+
+return ( helper ) .. "(" .. table . concat ( parts , ", " ) .. ")"
+end
+
+return emit . scalarBits ( node )
+end
+
+
+
+
+
+
+
+
+
+function emit . scalarBits ( node )
+local operation = node . op
+local binary = node
+
+if operation == "bnot" then
+return "((int32_t)(~nupp_u32(" .. emit . scalar ( ( node ) . value ) .. ")))"
+end
+
+local bitwise = { [ "band" ] = "&" , [ "bor" ] = "|" , [ "bxor" ] = "^" }
+local operator = bitwise [ operation ]
+if operator ~= nil then
+return "((int32_t)(nupp_u32(" .. emit . scalar (
+binary . left
+) .. ") " .. ( operator ) .. " nupp_u32(" .. emit . scalar ( binary . right ) .. ")))"
+end
+
+if operation == "lshift" or operation == "rshift" or operation == "arshift" then
+local left = "nupp_u32(" .. emit . scalar ( binary . left ) .. ")"
+local shift = "(nupp_u32(" .. emit . scalar ( binary . right ) .. ") & 31u)"
+if operation == "lshift" then
+return "((int32_t)(" .. left .. " << " .. shift .. "))"
+elseif operation == "rshift" then
+return "((int32_t)(" .. left .. " >> " .. shift .. "))"
+end
+
+return "nupp_arshift(" .. left .. ", " .. shift .. ")"
+end
+
+if operation == "mod" then
+return "fmod(" .. emit . scalar ( binary . left ) .. ", " .. emit . scalar ( binary . right ) .. ")"
+end
+if operation == "pow" then
+return "pow(" .. emit . scalar ( binary . left ) .. ", " .. emit . scalar ( binary . right ) .. ")"
+elseif operation == "helper_call" then
+local call = node
+local parts = { }
+for position , argument in ipairs ( call . args ) do
+parts [ position ] = emit . scalar ( argument )
+end
+
+return call . cName .. "(" .. table . concat ( parts , ", " ) .. ")"
+elseif operation == "math" then
+return emit . math ( node )
+end
+
+error ( "no C form for scalar operation " .. tostring ( operation ) , 0 )
+end
+
+
+
+
+
+
+
+
+
+function emit . math ( node )
+local parts = { }
+for position , argument in ipairs ( node . args ) do
+parts [ position ] = emit . scalar ( argument )
+end
+
+return emit . mathFrom ( node . intrinsic , parts )
+end
+
+
+
+
+
+
+
+
+
+function emit . mathFrom ( intrinsic , parts )
+if intrinsic == "min" or intrinsic == "max" then
+local call = "nupp_" .. intrinsic .. "2(" .. parts [ 1 ] .. ", " .. parts [ 2 ] .. ")"
+for position = 3 , # parts do
+call = "nupp_" .. intrinsic .. "2(" .. call .. ", " .. parts [ position ] .. ")"
+end
+
+return call
+end
+if intrinsic == "log" and # parts == 2 then
+return "(log(" .. parts [ 1 ] .. ") / log(" .. parts [ 2 ] .. "))"
+end
+if intrinsic == "deg" then
+return "(" .. parts [ 1 ] .. " * (180.0 / M_PI))"
+elseif intrinsic == "rad" then
+return "(" .. parts [ 1 ] .. " * (M_PI / 180.0))"
+end
+
+local named = {
+[ "sqrt" ] = "sqrt" ,
+[ "abs" ] = "fabs" ,
+[ "floor" ] = "floor" ,
+[ "ceil" ] = "ceil" ,
+[ "sin" ] = "sin" ,
+[ "cos" ] = "cos" ,
+[ "tan" ] = "tan" ,
+[ "asin" ] = "asin" ,
+[ "acos" ] = "acos" ,
+[ "atan" ] = "atan" ,
+[ "atan2" ] = "atan2" ,
+[ "sinh" ] = "sinh" ,
+[ "cosh" ] = "cosh" ,
+[ "tanh" ] = "tanh" ,
+[ "exp" ] = "exp" ,
+[ "log" ] = "log" ,
+[ "pow" ] = "pow" ,
+[ "fmod" ] = "fmod" ,
+}
+local name = named [ intrinsic ]
+if name == nil then
+error ( "no C form for math operation " .. tostring ( intrinsic ) , 0 )
+end
+
+return ( name ) .. "(" .. table . concat ( parts , ", " ) .. ")"
+end
+
+
+
+
+
+
+
+local laneTemporary = 0
+
+
+function emit . begin ( )
+laneTemporary = 0
+end
+
+
+
+
+
+
+
+
+
+
+function emit . perLane ( vector , args , build )
+laneTemporary = laneTemporary + 1
+
+local names = { }
+local bindings = { }
+for position , argument in ipairs ( args ) do
+names [ position ] = ( "lt%d_%d" ) : format ( laneTemporary , position )
+bindings [ position ] = ( "ks_%s %s = %s;" ) : format ( vector , names [ position ] , emit . lane ( argument ) )
+end
+
+local _ , lanes = emit . vectorParts ( vector )
+local parts = { }
+for index = 0 , lanes - 1 do
+parts [ index + 1 ] = build ( names , index )
+end
+
+return "({ " .. table . concat ( bindings , " " ) .. " (ks_" .. vector .. "){" .. table . concat ( parts , ", " ) .. "}; })"
+end
+
+
+local function atLane ( names , index )
+local parts = { }
+for position , name in ipairs ( names ) do
+parts [ position ] = name .. "[" .. tostring ( index ) .. "]"
+end
+
+return parts
+end
+
+
+
+
+
+
+function emit . lane ( node )
+local operation = node . op
+local vector = tostring ( node . type )
+
+if operation == "vmask" then
+local mask = node
+if mask . verb == "not" then
+return "(~" .. emit . lane ( mask . args [ 1 ] ) .. ")"
+else
+return "(" .. emit . lane (
+mask . args [ 1 ]
+) .. ( mask . verb == "and" and " & " or " | " ) .. emit . lane ( mask . args [ 2 ] ) .. ")"
+end
+elseif operation == "vshort" then
+
+
+
+local short = node
+
+return "(" .. emit . lane (
+short . args [ 1 ]
+) .. ( short . verb == "and" and " & " or " | " ) .. emit . lane ( short . args [ 2 ] ) .. ")"
+elseif operation == "vbinary" then
+local operator = node
+
+return "(" .. emit . lane (
+operator . args [ 1 ]
+) .. tostring ( emit . LANE_VERB [ operator . verb ] ) .. emit . lane ( operator . args [ 2 ] ) .. ")"
+elseif operation == "vunary" then
+local operator = node
+if operator . verb == "neg" then
+return "(-" .. emit . lane ( operator . args [ 1 ] ) .. ")"
+else
+
+
+local element , lanes = emit . vectorParts ( vector )
+local call = element == "f32" and "sqrtf(" or "sqrt("
+local parts = { }
+for index = 0 , lanes - 1 do
+parts [ index + 1 ] = call .. emit . lane ( operator . args [ 1 ] ) .. "[" .. tostring ( index ) .. "])"
+end
+
+return "((ks_" .. vector .. "){" .. table . concat ( parts , ", " ) .. "})"
+end
+elseif operation == "vsplat" then
+return "ks_splat_" .. vector .. "(" .. emit . lane ( ( node ) . args [ 1 ] ) .. ")"
+elseif operation == "vbool_splat" then
+return "ks_bool_mask(" .. emit . lane ( ( node ) . args [ 1 ] ) .. ")"
+elseif operation == "vselect" then
+local args = ( node ) . args
+
+return "ks_sel_" .. vector .. "(" .. emit . lane (
+args [ 1 ]
+) .. ", " .. emit . lane ( args [ 2 ] ) .. ", " .. emit . lane ( args [ 3 ] ) .. ")"
+elseif operation == "vfield_load" then
+local load = node
+local parts = { }
+for index = 0 , load . lanes - 1 do
+parts [ index + 1 ] = "p_" .. load . span .. "[i + " .. tostring ( index ) .. "]." .. load . field
+end
+
+return "((ks_" .. vector .. "){" .. table . concat ( parts , ", " ) .. "})"
+elseif operation == "vbitwise" then
+return emit . laneBits ( node )
+elseif operation == "vround" then
+
+
+local rounded = node
+
+return "__builtin_convertvector(__builtin_convertvector(" .. emit . lane (
+rounded . args [ 1 ]
+) .. ", ks_" .. rounded . narrow .. "), ks_" .. vector .. ")"
+elseif operation == "vbits" then
+return "__builtin_convertvector(" .. emit . lane ( ( node ) . args [ 1 ] ) .. ", ks_" .. vector .. ")"
+elseif operation == "vcorrected" then
+
+
+
+local call = node
+
+return emit . perLane ( vector , call . args , function ( names , index )
+return call . helper .. "(" .. table . concat ( atLane ( names , index ) , ", " ) .. ")"
+end )
+elseif operation == "vmath" then
+
+
+
+local call = node
+
+return emit . perLane ( vector , call . args , function ( names , index )
+return emit . mathFrom ( call . intrinsic , atLane ( names , index ) )
+end )
+end
+
+return emit . scalar ( node )
+end
+
+
+
+
+
+
+function emit . laneBits ( node )
+local verb = node . verb
+local vector = tostring ( node . type )
+if verb == "not" then
+return "(~" .. emit . lane ( node . args [ 1 ] ) .. ")"
+elseif verb == "sar" then
+return "((ks_" .. vector .. ")(((ks_i" .. vector : sub (
+2
+) .. ")" .. emit . lane ( node . args [ 1 ] ) .. ") >> (" .. emit . lane ( node . args [ 2 ] ) .. " & 31)))"
+end
+
+local right = emit . lane ( node . args [ 2 ] )
+if verb == "shl" or verb == "shr" then
+right = "(" .. right .. " & 31)"
+end
+
+return "(" .. emit . lane ( node . args [ 1 ] ) .. tostring ( emit . BITWISE [ verb ] ) .. right .. ")"
+end
+
+
+
+
+
+
+
+function emit . layout ( layout )
+local lines = { "typedef struct {" }
+for _ , field in ipairs ( layout . fields ) do
+lines [ # lines + 1 ] = "    " .. emit . cType ( field . type ) .. " " .. field . name .. ";"
+end
+lines [ # lines + 1 ] = "} " .. layout . cName .. ";"
+
+return lines
+end
+
+
+
+
+
+
+function emit . parameters ( params )
+local parts = { }
+for position , param in ipairs ( params ) do
+local name = "p_" .. param . name
+local layout = param . type : match ( "^struct:(.+)$" )
+local element = layout ~= nil and ( "Ks" .. ( layout ) ) or emit . cType ( param . type )
+if param . kind == "write_span" then
+parts [ position ] = element .. " *restrict " .. name
+elseif param . kind == "read_span" then
+parts [ position ] = "const " .. element .. " *" .. name
+else
+parts [ position ] = emit . cType ( param . type ) .. " " .. name
+end
+end
+parts [ # parts + 1 ] = "size_t count"
+
+return table . concat ( parts , ", " )
+end
+
+
+
+
+
+
+function emit . bounds ( rangeGuard )
+if rangeGuard == nil then
+return { "    size_t i = 0;" , "    size_t end = count;" }
+end
+
+return {
+"    (void)count;" ,
+"    size_t i = (size_t)(p_" .. rangeGuard . first .. " - 1.0);" ,
+"    size_t end = (size_t)p_" .. rangeGuard . last .. ";" ,
+}
+end
+
+
+
+
+
+
+function emit . groupBound ( lanes )
+local width = tostring ( lanes )
+
+return {
+"    size_t groups = (end > i) ? ((end - i) / " .. width .. ") * " .. width .. " + i : i;" ,
+"    for (; i < groups; i += " .. width .. ") {" ,
+}
+end
+
+
+
+
+
+function emit . contractPragma ( )
+return { "#if defined(__clang__)" , "#pragma clang fp contract(fast)" , "#endif" , }
+end
+
+
+
+
+
+
+function emit . forcedScalarPragma ( )
+return { "#if defined(__clang__)" , "#pragma clang loop vectorize(disable) interleave(disable)" , "#endif" , }
+end
+
+
+
+
+
+emit . MASK_C = { [ "m64x4" ] = "long long" , [ "m32x8" ] = "int" }
+
+
+function emit . includes ( )
+return {
+"/* Generated from verified test-only native C IR. */" ,
+"#include <math.h>" ,
+"#include <string.h>" ,
+"#include <stdbool.h>" ,
+"#include <stddef.h>" ,
+"#include <stdint.h>" ,
+"#ifndef M_PI" ,
+"#define M_PI 3.14159265358979323846264338327950288" ,
+"#endif" ,
+"" ,
+}
+end
+
+
+
+
+
+
+function emit . layoutReporters ( symbol , layout )
+local prefix = "size_t " .. symbol .. "_layout_" .. layout . name
+local lines = { prefix .. "_size(void) { return sizeof(" .. layout . cName .. "); }" }
+for _ , field in ipairs ( layout . fields ) do
+lines [
+# lines + 1
+] = prefix
+.. "_offset_"
+.. field . name
+.. "(void) { return offsetof("
+.. layout . cName
+.. ", "
+.. field . name
+.. "); }"
+lines [
+# lines + 1
+] = prefix
+.. "_size_"
+.. field . name
+.. "(void) { return sizeof((("
+.. layout . cName
+.. " *)0)->"
+.. field . name
+.. "); }"
+end
+
+return lines
+end
+
+
+
+
+
+local function sortedKeys ( set )
+local names = { }
+for key in pairs ( set ) do
+names [ # names + 1 ] = key
+end
+table . sort ( names )
+
+return names
+end
+
+
+local function repeated ( value , lanes )
+local parts = { }
+for position = 1 , lanes do
+parts [ position ] = value
+end
+
+return table . concat ( parts , ", " )
+end
+
+
+
+
+
+local function vectorTypes ( shape )
+local lines
+
+= {
+"typedef " .. tostring ( emit . MASK_C [ shape . mask ] ) .. " ks_" .. shape . mask .. " __attribute__((vector_size(32)));" ,
+}
+
+local vectors = { }
+for _ , vector in pairs ( shape . vectorFor ) do
+vectors [ vector ] = true
+end
+vectors [ shape . bits ] = true
+
+
+
+for _ , vector in pairs ( shape . rounding or { } ) do
+vectors [ vector ] = true
+end
+
+for _ , vector in ipairs ( sortedKeys ( vectors ) ) do
+if vector ~= shape . mask then
+local element , lanes = emit . vectorParts ( vector )
+local bits = tonumber ( element : match ( "%d+" ) ) or 0
+local width = tostring ( math . floor ( bits / 8 * lanes ) )
+lines [
+# lines + 1
+] = "typedef " .. tostring (
+emit . VECTOR_ELEMENT_C [ element ]
+) .. " ks_" .. vector .. " __attribute__((vector_size(" .. width .. ")));"
+
+
+if vector == shape . bits and element : sub ( 1 , 1 ) == "u" then
+lines [
+# lines + 1
+] = "typedef int" .. tostring (
+element : match ( "%d+" )
+) .. "_t ks_i" .. vector : sub ( 2 ) .. " __attribute__((vector_size(" .. width .. ")));"
+end
+end
+end
+
+return lines
+end
+
+
+local function vectorHelpers ( shape )
+local unused = "static inline __attribute__((unused)) "
+local lines
+
+= {
+unused .. "ks_" .. shape . mask .. " ks_mask_all(void) { return (ks_" .. shape . mask .. "){" .. repeated (
+"-1" ,
+shape . lanes
+) .. "}; }" ,
+unused
+.. "ks_"
+.. shape . mask
+.. " ks_bool_mask(bool v) { return v ? ks_mask_all() : (ks_"
+.. shape . mask
+.. "){"
+.. repeated (
+"0" ,
+shape . lanes
+) .. "}; }" ,
+}
+
+local terms = { }
+for index = 0 , shape . lanes - 1 do
+terms [ index + 1 ] = "m[" .. tostring ( index ) .. "]"
+end
+lines [
+# lines + 1
+] = unused .. "bool ks_any(ks_" .. shape . mask .. " m) { return (" .. table . concat ( terms , " | " ) .. ") != 0; }"
+
+
+
+
+
+
+local carriers = { }
+for _ , vector in pairs ( shape . vectorFor ) do
+carriers [ vector ] = true
+end
+
+for _ , vector in ipairs ( sortedKeys ( carriers ) ) do
+if vector ~= shape . mask then
+local element = tostring ( vector : match ( "^(%a%d+)x" ) )
+lines [
+# lines + 1
+] = unused .. "ks_" .. vector .. " ks_splat_" .. vector .. "(" .. tostring (
+emit . VECTOR_ELEMENT_C [ element ]
+) .. " v) { return (ks_" .. vector .. "){" .. repeated ( "v" , shape . lanes ) .. "}; }"
+
+
+
+
+
+
+lines [
+# lines + 1
+] = unused
+.. "ks_"
+.. vector
+.. " ks_sel_"
+.. vector
+.. "(ks_"
+.. shape . mask
+.. " m, ks_"
+.. vector
+.. " a, ks_"
+.. vector
+.. " b) { return (ks_"
+.. vector
+.. ")((m & (ks_"
+.. shape . mask
+.. ")a) | (~m & (ks_"
+.. shape . mask
+.. ")b)); }"
+end
+end
+
+return lines
+end
+
+
+
+
+
+
+
+local function scalarHelpers ( )
+local unused = "static inline __attribute__((unused)) "
+
+return {
+unused .. "uint32_t nupp_u32(double value) { return (uint32_t)value; }" ,
+unused .. "uint32_t nupp_u32_i32(int32_t value) { return (uint32_t)value; }" ,
+unused .. "uint32_t nupp_u32_u32(uint32_t value) { return value; }" ,
+"#define nupp_u32(value) _Generic((value), int32_t: nupp_u32_i32, uint32_t: nupp_u32_u32, default: nupp_u32)(value)" ,
+unused .. "int32_t nupp_arshift(uint32_t value, uint32_t shift) {" ,
+"    if (shift == 0u) return (int32_t)value;" ,
+"    uint32_t shifted = value >> shift;" ,
+"    if ((value & UINT32_C(0x80000000)) != 0u) shifted |= ~(UINT32_MAX >> shift);" ,
+"    return (int32_t)shifted;" ,
+"}" ,
+"" ,
+unused .. "float nupp_f32_nan(void) {" ,
+"    uint32_t bits = UINT32_C(0x7fc00000);" ,
+"    float out;" ,
+"    memcpy(&out, &bits, 4);" ,
+"    return out;" ,
+"}" ,
+unused .. "float nupp_f32_min(float left, float right) {" ,
+"    if (left != left || right != right) return nupp_f32_nan();" ,
+"    return fminf(left, right);" ,
+"}" ,
+unused .. "float nupp_f32_max(float left, float right) {" ,
+"    if (left != left || right != right) return nupp_f32_nan();" ,
+"    return fmaxf(left, right);" ,
+"}" ,
+unused .. "float nupp_f32_fma(float a, float b, float c) {" ,
+"    float out = fmaf(a, b, c);" ,
+"    return out == out ? out : nupp_f32_nan();" ,
+"}" ,
+"" ,
+unused .. "double nupp_min2(double left, double right) {" ,
+"    return left < right ? left : right;" ,
+"}" ,
+unused .. "double nupp_max2(double left, double right) {" ,
+"    return left > right ? left : right;" ,
+"}" ,
+"" ,
+}
+end
+
+
+function emit . prelude ( shape )
+local lines = vectorTypes ( shape )
+for _ , line in ipairs ( vectorHelpers ( shape ) ) do
+lines [ # lines + 1 ] = line
+end
+for _ , line in ipairs ( scalarHelpers ( ) ) do
+lines [ # lines + 1 ] = line
+end
+
+return lines
+end
+
+
+local function helperParams ( helper )
+local parts = { }
+for position , param in ipairs ( helper . params ) do
+parts [ position ] = emit . cType ( param . type ) .. " " .. tostring ( param . cName )
+end
+
+return table . concat ( parts , ", " )
+end
+
+
+
+
+
+
+
+function emit . helpers ( helpers )
+local lines = { }
+for _ , helper in ipairs ( helpers ) do
+if # helper . resultTypes > 1 then
+helper . cResult = helper . cName .. "_result"
+lines [ # lines + 1 ] = "typedef struct {"
+for position , resultType in ipairs ( helper . resultTypes ) do
+lines [ # lines + 1 ] = "    " .. emit . cType ( resultType ) .. " v" .. tostring ( position ) .. ";"
+end
+lines [ # lines + 1 ] = "} " .. tostring ( helper . cResult ) .. ";"
+end
+end
+if # helpers > 0 then
+lines [ # lines + 1 ] = ""
+end
+
+for _ , helper in ipairs ( helpers ) do
+local result = helper . cResult or emit . cType ( helper . resultType )
+lines [ # lines + 1 ] = "static inline " .. result .. " " .. helper . cName .. "(" .. helperParams ( helper ) .. ");"
+end
+if # helpers > 0 then
+lines [ # lines + 1 ] = ""
+end
+
+for _ , helper in ipairs ( helpers ) do
+local result = helper . cResult or emit . cType ( helper . resultType )
+lines [ # lines + 1 ] = "static inline " .. result .. " " .. helper . cName .. "(" .. helperParams ( helper ) .. ") {"
+if helper . cResult ~= nil then
+local values = { }
+for position , value in ipairs ( helper . values ) do
+values [ position ] = emit . lane ( value )
+end
+lines [
+# lines + 1
+] = "    " .. tostring ( helper . cResult ) .. " result = {" .. table . concat ( values , ", " ) .. "};"
+lines [ # lines + 1 ] = "    return result;"
+else
+lines [ # lines + 1 ] = "    return " .. emit . lane ( helper . values [ 1 ] ) .. ";"
+end
+lines [ # lines + 1 ] = "}"
+lines [ # lines + 1 ] = ""
+end
+
+return lines
+end
+
+
+emit.Body = {} emit.Body.__index = emit.Body
+
+
+
+
+
+
+
+
+
+
+
+
+local function localCType ( typeName , mutable )
+local layout = typeName : match ( "^ref:(.+)$" )
+if layout ~= nil then
+return ( mutable and "" or "const " ) .. "Ks" .. tostring ( layout ) .. " *"
+end
+
+return emit . cType ( typeName ) .. " "
+end
+
+
+function emit . block ( statements , depth , body )
+local lines = { }
+local prefix = string . rep ( "    " , depth )
+local temporary = 0
+
+
+local function nested ( inner )
+for _ , line in ipairs ( emit . block ( inner , depth + 1 , body ) ) do
+lines [ # lines + 1 ] = line
+end
+end
+
+for _ , statement in ipairs ( statements ) do
+local op = statement . op
+if op == "let" then
+lines [
+# lines + 1
+] = prefix .. localCType (
+statement . type ,
+statement . value . mutable == true
+) .. statement . cName .. " = " .. emit . lane ( statement . value ) .. ";"
+elseif op == "multi_let" then
+temporary = temporary + 1
+
+local result = ""
+for _ , candidate in ipairs ( body . helpers ) do
+if candidate . name == statement . call . helper then
+result = tostring ( candidate . cResult )
+end
+end
+
+local temp = "mr" .. tostring ( temporary )
+lines [ # lines + 1 ] = prefix .. result .. " " .. temp .. " = " .. emit . lane ( statement . call ) .. ";"
+for position , bound in ipairs ( statement . bindings ) do
+lines [
+# lines + 1
+] = prefix .. emit . cType (
+bound . type
+) .. " " .. bound . cName .. " = " .. temp .. ".v" .. tostring ( position ) .. ";"
+end
+elseif op == "store" then
+lines [
+# lines + 1
+] = prefix .. scalarIR . cIdentifier ( "p" , statement . span ) .. "[i] = " .. emit . lane ( statement . value ) .. ";"
+elseif op == "assign" then
+
+
+local temps = { }
+for position , entry in ipairs ( statement . values ) do
+temporary = temporary + 1
+temps [ position ] = "as" .. tostring ( temporary )
+lines [
+# lines + 1
+] = prefix .. emit . cType (
+entry . target . type
+) .. " " .. temps [ position ] .. " = " .. emit . lane ( entry . value ) .. ";"
+end
+for position , entry in ipairs ( statement . values ) do
+local target = entry . target . kind == "local" and entry . target . cName or "(" .. emit . lane (
+entry . target . object
+) .. "->" .. entry . target . field .. ")"
+lines [ # lines + 1 ] = prefix .. target .. " = " .. temps [ position ] .. ";"
+end
+elseif op == "vassign" then
+for _ , entry in ipairs ( statement . values ) do
+local target = entry . target
+if target . kind == "vfield" then
+
+
+lines [ # lines + 1 ] = prefix .. "{"
+lines [
+# lines + 1
+] = prefix .. "    " .. emit . cType ( entry . value . type ) .. " lanes = " .. emit . lane ( entry . value ) .. ";"
+for index = 0 , body . lanes - 1 do
+lines [
+# lines + 1
+] = prefix .. "    p_" .. target . span .. "[i + " .. tostring (
+index
+) .. "]." .. target . field .. " = (" .. emit . cType (
+target . scalarType
+) .. ")lanes[" .. tostring ( index ) .. "];"
+end
+lines [ # lines + 1 ] = prefix .. "}"
+else
+lines [ # lines + 1 ] = prefix .. target . cName .. " = " .. emit . lane ( entry . value ) .. ";"
+end
+end
+elseif op == "if" then
+for position , clause in ipairs ( statement . clauses ) do
+lines [
+# lines + 1
+] = prefix .. ( position == 1 and "if (" or "else if (" ) .. emit . lane ( clause . condition ) .. ") {"
+nested ( clause . body )
+lines [ # lines + 1 ] = prefix .. "}"
+end
+if statement . elseBody ~= nil then
+lines [ # lines + 1 ] = prefix .. "else {"
+nested ( statement . elseBody )
+lines [ # lines + 1 ] = prefix .. "}"
+end
+elseif op == "vwhile" then
+
+
+lines [
+# lines + 1
+] = prefix .. emit . cType (
+statement . live . type
+) .. " " .. statement . live . cName .. " = " .. emit . lane ( statement . initial ) .. ";"
+lines [ # lines + 1 ] = prefix .. "while (ks_any(" .. statement . live . cName .. ")) {"
+lines [
+# lines + 1
+] = prefix .. "    " .. emit . cType (
+statement . executing . type
+) .. " " .. statement . executing . cName .. " = " .. statement . live . cName .. ";"
+nested ( statement . body )
+lines [
+# lines + 1
+] = prefix .. "    " .. statement . live . cName .. " &= " .. emit . lane ( statement . condition ) .. ";"
+lines [ # lines + 1 ] = prefix .. "}"
+elseif op == "vwhile_uniform" then
+
+
+lines [ # lines + 1 ] = prefix .. "while (" .. emit . lane ( statement . condition ) .. ") {"
+nested ( statement . body )
+lines [ # lines + 1 ] = prefix .. "}"
+elseif op == "vbreak" then
+local mask = emit . lane ( statement . mask )
+lines [ # lines + 1 ] = prefix .. statement . live . cName .. " &= ~(" .. mask .. ");"
+lines [ # lines + 1 ] = prefix .. statement . executing . cName .. " &= ~(" .. mask .. ");"
+elseif op == "vcontinue" then
+lines [ # lines + 1 ] = prefix .. statement . executing . cName .. " &= ~(" .. emit . lane ( statement . mask ) .. ");"
+elseif op == "fornum" then
+local counter = statement . binding . cName
+lines [
+# lines + 1
+] = prefix .. "for (int32_t " .. counter .. " = " .. emit . lane (
+statement . from
+) .. "; " .. counter .. " <= (int32_t)" .. emit . lane ( statement . to ) .. "; ++" .. counter .. ") {"
+nested ( statement . body )
+lines [ # lines + 1 ] = prefix .. "}"
+elseif op == "while" then
+lines [ # lines + 1 ] = prefix .. "while (" .. emit . lane ( statement . condition ) .. ") {"
+nested ( statement . body )
+lines [ # lines + 1 ] = prefix .. "}"
+elseif op == "block" then
+lines [ # lines + 1 ] = prefix .. "{"
+nested ( statement . body )
+lines [ # lines + 1 ] = prefix .. "}"
+else
+lines [ # lines + 1 ] = prefix .. op .. ";"
+end
+end
+
+return lines
+end
+
+
+
+
+
+
+
+
+function emit . program ( program )
+emit . begin ( )
+
+local lines = emit . includes ( )
+for _ , layout in ipairs ( program . layouts or { } ) do
+for _ , line in ipairs ( emit . layout ( layout ) ) do
+lines [ # lines + 1 ] = line
+end
+lines [ # lines + 1 ] = ""
+for _ , line in ipairs ( emit . layoutReporters ( program . symbol , layout ) ) do
+lines [ # lines + 1 ] = line
+end
+lines [ # lines + 1 ] = ""
+end
+
+local lanes = program . lanes
+local shape = lanes ~= nil and lane . SHAPE_BY_NAME [ ( lanes ) . shape ] or lane . SHAPES [ 1 ]
+for _ , line in ipairs ( emit . prelude ( shape ) ) do
+lines [ # lines + 1 ] = line
+end
+
+local helpers = program . helpers or { }
+for _ , line in ipairs ( emit . helpers ( helpers ) ) do
+lines [ # lines + 1 ] = line
+end
+
+local width = lanes ~= nil and ( lanes ) . lanes or 0
+local body = setmetatable({ helpers =  helpers ,  lanes =  width }, emit.Body)
+local params = emit . parameters ( program . params )
+
+
+local function implementation ( symbol , forced )
+lines [ # lines + 1 ] = "__attribute__((noinline))"
+lines [ # lines + 1 ] = "void " .. symbol .. "(" .. params .. ") {"
+if program . fpContract == true then
+for _ , line in ipairs ( emit . contractPragma ( ) ) do
+lines [ # lines + 1 ] = line
+end
+end
+for _ , line in ipairs ( emit . bounds ( program . rangeGuard ) ) do
+lines [ # lines + 1 ] = line
+end
+if forced then
+for _ , line in ipairs ( emit . forcedScalarPragma ( ) ) do
+lines [ # lines + 1 ] = line
+end
+end
+if lanes ~= nil and not forced then
+for _ , line in ipairs ( emit . groupBound ( width ) ) do
+lines [ # lines + 1 ] = line
+end
+for _ , line in ipairs ( emit . block ( ( lanes ) . statements , 2 , body ) ) do
+lines [ # lines + 1 ] = line
+end
+lines [ # lines + 1 ] = "    }"
+end
+lines [ # lines + 1 ] = "    for (; i < end; ++i) {"
+for _ , line in ipairs ( emit . block ( program . loop . statements , 2 , body ) ) do
+lines [ # lines + 1 ] = line
+end
+lines [ # lines + 1 ] = "    }"
+lines [ # lines + 1 ] = "}"
+lines [ # lines + 1 ] = ""
+end
+
+implementation ( program . symbol .. "_forced_scalar" , true )
+implementation ( program . symbol , false )
+
+return table . concat ( lines , "\n" ) .. "\n"
+end
+
+return emit
+
+end
+package.preload["nupp.compiler.aot.intensity"] = function(...)
+_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+local lane = require ( "nupp.compiler.aot.lane" )
+
+local intensity = { }
+
+
+intensity.Estimate = {} intensity.Estimate.__index = intensity.Estimate
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+intensity . ARITHMETIC = {
+[ "add" ] = true ,
+[ "sub" ] = true ,
+[ "mul" ] = true ,
+[ "div" ] = true ,
+[ "neg" ] = true ,
+[ "mod" ] = true ,
+[ "pow" ] = true ,
+[ "math" ] = true ,
+[ "band" ] = true ,
+[ "bor" ] = true ,
+[ "bxor" ] = true ,
+[ "bnot" ] = true ,
+[ "lshift" ] = true ,
+[ "rshift" ] = true ,
+[ "arshift" ] = true ,
+[ "f32_add" ] = true ,
+[ "f32_sub" ] = true ,
+[ "f32_mul" ] = true ,
+[ "f32_div" ] = true ,
+[ "f32_sqrt" ] = true ,
+[ "f32_min" ] = true ,
+[ "f32_max" ] = true ,
+[ "f32_fma" ] = true ,
+[ "i32_add" ] = true ,
+[ "i32_sub" ] = true ,
+[ "i32_mul" ] = true ,
+}
+
+
+
+
+intensity . ELEMENT_BYTES = { [ "f32" ] = 4 , [ "i32" ] = 4 , [ "u32" ] = 4 , [ "f64" ] = 8 , }
+
+
+
+
+
+
+
+
+
+
+
+function intensity . estimate ( statements )
+local operations = 0
+local touched = { }
+
+local countExpr
+countExpr = function ( node , weight )
+if type ( node ) ~= "table" or not node . op then
+return
+end
+if intensity . ARITHMETIC [ node . op ] then
+operations = operations + weight
+end
+if node . op == "field_load" then
+touched [ "r:" .. tostring ( node . layout ) .. "." .. tostring ( node . field ) ] = node . type
+elseif node . op == "load" then
+touched [ "r:" .. tostring ( node . span ) ] = node . type
+end
+countExpr ( node . left , weight )
+countExpr ( node . right , weight )
+countExpr ( node . value , weight )
+countExpr ( node . object , weight )
+for _ , argument in ipairs ( node . args or { } ) do
+countExpr ( argument , weight )
+end
+end
+
+local countBlock
+countBlock = function ( block , weight )
+for _ , statement in ipairs ( block or { } ) do
+countExpr ( statement . value , weight )
+countExpr ( statement . call , weight )
+countExpr ( statement . condition , weight )
+countExpr ( statement . from , weight )
+countExpr ( statement . to , weight )
+for _ , assignment in ipairs ( statement . values or { } ) do
+countExpr ( assignment . value , weight )
+local target = assignment . target
+if target and target . kind == "field" then
+touched [ "w:" .. tostring ( target . layout ) .. "." .. tostring ( target . field ) ] = target . type
+end
+end
+for _ , clause in ipairs ( statement . clauses or { } ) do
+countExpr ( clause . condition , weight )
+countBlock ( clause . body , weight )
+end
+countBlock ( statement . elseBody , weight )
+local inner = statement . op == "while" or statement . op == "fornum"
+countBlock ( statement . body , inner and weight * lane . INNER_LOOP_WEIGHT or weight )
+end
+end
+
+countBlock ( statements , 1 )
+
+local bytes = 0
+for _ , elementType in pairs ( touched ) do
+bytes = bytes + ( intensity . ELEMENT_BYTES [ elementType ] or 8 )
+end
+local perByte = bytes == 0 and operations or operations / bytes
+
+return setmetatable({ perByte =
+perByte ,  operations =
+operations ,  bytes =
+bytes ,  worthwhile =
+perByte >= lane . INTENSITY_THRESHOLD }, intensity.Estimate)
+
+end
+
+return intensity
+
+end
+package.preload["nupp.compiler.aot.lane"] = function(...)
+_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+local scalarIR = require ( "nupp.compiler.aot.scalar" )
+
+local aotLane = { }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+aotLane.Shape = {} aotLane.Shape.__index = aotLane.Shape
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+aotLane.Splat = {} aotLane.Splat.__index = aotLane.Splat
+
+
+
+
+
+
+
+
+
+
+
+
+
+aotLane.BoolSplat = {} aotLane.BoolSplat.__index = aotLane.BoolSplat
+
+
+
+
+
+
+
+
+
+
+aotLane.FieldLoad = {} aotLane.FieldLoad.__index = aotLane.FieldLoad
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+aotLane.Binary = {} aotLane.Binary.__index = aotLane.Binary
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+aotLane.Unary = {} aotLane.Unary.__index = aotLane.Unary
+
+
+
+
+
+
+
+
+
+
+aotLane.MaskOp = {} aotLane.MaskOp.__index = aotLane.MaskOp
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+aotLane.ShortCircuit = {} aotLane.ShortCircuit.__index = aotLane.ShortCircuit
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+aotLane.Select = {} aotLane.Select.__index = aotLane.Select
+
+
+
+
+
+
+
+
+
+
+aotLane.Math = {} aotLane.Math.__index = aotLane.Math
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+aotLane.Corrected = {} aotLane.Corrected.__index = aotLane.Corrected
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+aotLane.Bitwise = {} aotLane.Bitwise.__index = aotLane.Bitwise
+
+
+
+
+
+
+
+
+
+
+aotLane.BitConvert = {} aotLane.BitConvert.__index = aotLane.BitConvert
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+aotLane.Round = {} aotLane.Round.__index = aotLane.Round
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+aotLane.Local = {} aotLane.Local.__index = aotLane.Local
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+aotLane . SHAPES = { setmetatable({ name =
+
+"f64x4" ,  lanes =
+4 ,  mask =
+"m64x4" ,  vectorFor =
+
+
+{ [ "f64" ] = "f64x4" , [ "f32" ] = "f64x4" , [ "i32" ] = "f64x4" , [ "u32" ] = "f64x4" , [ "bool" ] = "m64x4" } ,  bits =
+"u32x4" ,  rounding =
+{ [ "f32" ] = "f32x4" } }, aotLane.Shape)
+, setmetatable({ name =
+
+"f32x8" ,  lanes =
+8 ,  mask =
+"m32x8" ,  vectorFor =
+
+
+{ [ "f32" ] = "f32x8" , [ "i32" ] = "i32x8" , [ "u32" ] = "i32x8" , [ "bool" ] = "m32x8" } ,  bits =
+"i32x8" }, aotLane.Shape)
+,
+}
+
+
+aotLane . SHAPE_BY_NAME = ( function ( )
+local byName = { }
+for _ , shape in ipairs ( aotLane . SHAPES ) do
+byName [ shape . name ] = shape
+end
+
+return byName
+end ) ( )
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+aotLane . INTENSITY_THRESHOLD = 1.0
+
+
+
+
+
+
+aotLane . INNER_LOOP_WEIGHT = 8
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+aotLane.Let = {} aotLane.Let.__index = aotLane.Let
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+aotLane.LocalTarget = {} aotLane.LocalTarget.__index = aotLane.LocalTarget
+
+
+
+
+
+
+
+aotLane.FieldTarget = {} aotLane.FieldTarget.__index = aotLane.FieldTarget
+
+
+
+
+
+
+
+
+
+
+
+
+
+aotLane.Assignment = {} aotLane.Assignment.__index = aotLane.Assignment
+
+
+
+
+
+
+
+
+aotLane.Assign = {} aotLane.Assign.__index = aotLane.Assign
+
+
+
+
+
+
+
+
+
+
+
+aotLane.While = {} aotLane.While.__index = aotLane.While
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+aotLane.UniformWhile = {} aotLane.UniformWhile.__index = aotLane.UniformWhile
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+aotLane.Break = {} aotLane.Break.__index = aotLane.Break
+
+
+
+
+
+
+
+
+aotLane.Continue = {} aotLane.Continue.__index = aotLane.Continue
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+return aotLane
+
+end
+package.preload["nupp.compiler.aot.lower"] = function(...)
+_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath);
+
+
+
+
+
+
+
+
+
+
+
+
+
+local admit = require ( "nupp.compiler.aot.admit" )
+local lexer = require ( "nupp.compiler.lexer" )
+local cst = require ( "nupp.compiler.cst" )
+local scalarIR = require ( "nupp.compiler.aot.scalar" )
+
+local lower = { }
+
+
+lower.Context = {} lower.Context.__index = lower.Context
+
+
+
+
+
+
+
+
+
+
+function lower . sourceValueType ( spelling )
+if spelling == "boolean" then
+return "bool"
+elseif spelling == "number" or spelling == "integer" then
+return "f64"
+elseif spelling == "float" then
+return "f32"
+elseif spelling == "uint32" then
+return "u32"
+elseif spelling == "int32" then
+return "i32"
+end
+
+return nil
+end
+
+
+
+
+
+
+function lower . conversion ( value , targetType , source )
+if value . type == targetType then
+return value
+end
+
+local op = nil
+if targetType == "f64" and ( value . type == "i32" or value . type == "u32" ) then
+op = "int_to_f64"
+elseif targetType == "f64" and value . type == "f32" then
+op = "widen_f32_f64"
+elseif targetType == "f32" and value . type == "f64" then
+op = "narrow_f64_f32"
+elseif (
+targetType == "i32" or targetType == "u32"
+) and ( value . type == "f64" or value . type == "i32" or value . type == "u32" ) then
+op = "numeric_cast"
+end
+if op == nil then
+return nil
+end
+
+return setmetatable({ op =  op ,  value =  value ,  type =  targetType ,  source =  source }, scalarIR.Convert)
+end
+
+
+function lower . convert (
+value ,
+targetType ,
+source ,
+context
+)
+local converted = lower . conversion ( value , targetType , source )
+if converted == nil then
+context . reject (
+source ,
+"native value cannot convert from " .. tostring ( value . type ) .. " to " .. tostring ( targetType )
+)
+end
+
+return converted
+end
+
+
+
+
+
+
+
+function lower . helperArgument (
+value ,
+wanted ,
+source ,
+context
+)
+if value . type == wanted then
+return value
+end
+if wanted ~= "f64" then
+context . reject ( source , "native helper argument type does not match" )
+end
+
+local widened = lower . conversion ( value , "f64" , value . source )
+if widened == nil then
+context . reject ( source , "native helper argument type does not match" )
+end
+
+return widened
+end
+
+
+
+
+
+
+function lower . site ( node )
+local token = node ~= nil and cst . firstToken ( node ) or nil
+if token == nil then
+return setmetatable({ line =  1 ,  column =  1 }, scalarIR.Source)
+end
+
+return setmetatable({ line =  ( token ) . line ,  column =  ( token ) . col }, scalarIR.Source)
+end
+
+
+
+function lower . compactType ( node )
+if node == nil then
+return ""
+end
+
+return ( cst . textOf ( node ) : gsub ( "%s+" , "" ) )
+end
+
+
+
+
+
+lower.Layouts = {} lower.Layouts.__index = lower.Layouts
+
+
+
+
+
+
+
+
+
+
+function lower . layout (
+name ,
+at ,
+declarations ,
+layouts ,
+context
+)
+local known = layouts . byName [ name ]
+if known ~= nil then
+return known
+end
+
+local found = declarations [ name ]
+if found == nil then
+context . reject ( lower . site ( at ) , "span element " .. name .. " is not a visible local struct" )
+end
+
+local declaration = found
+if declaration . generics ~= nil or # ( declaration . supertypes or { } ) > 0 then
+context . reject ( lower . site ( declaration ) , "native structs must be non-generic and have no supertypes" )
+end
+
+local layout = setmetatable({ name =  name ,  cName =  "Ks" .. name ,  fields =  { } ,  source =  lower . site ( declaration ) }, scalarIR.Layout)
+local seen = { }
+for _ , entry in ipairs ( declaration . entries ) do
+local field = entry
+if entry . kind ~= "fieldDecl" or field . name == nil then
+context . reject ( lower . site ( entry ) , "native structs initially contain only stored fields" )
+end
+
+local fieldName = ( field . name ) . text
+local spelling = lower . compactType ( field . type )
+local fieldType = admit . STORAGE [ spelling ]
+if fieldType == nil then
+context . reject (
+lower . site ( field . type or entry ) ,
+"native struct field type " .. spelling .. " is not admitted"
+)
+end
+if seen [ fieldName ] then
+context . reject ( lower . site ( entry ) , "duplicate native struct field " .. fieldName )
+end
+seen [ fieldName ] = true
+layout . fields [
+# layout . fields + 1
+] = setmetatable({ name =  fieldName ,  type =  fieldType ,  source =  lower . site ( entry ) }, scalarIR.Field)
+end
+if # layout . fields == 0 then
+context . reject ( lower . site ( declaration ) , "native structs need at least one field" )
+end
+
+layouts . byName [ name ] = layout
+layouts . ordered [ # layouts . ordered + 1 ] = layout
+
+return layout
+end
+
+
+lower.Element = {} lower.Element.__index = lower.Element
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function lower . spanElement (
+spelling ,
+prefix ,
+at ,
+declarations ,
+layouts ,
+context
+)
+local element = spelling : match ( "^" .. prefix .. "<(.+)>$" )
+if element == nil then
+return nil
+end
+
+local storage = admit . STORAGE [ element ]
+if storage ~= nil then
+return setmetatable({ kind =  "scalar" ,  type =  storage ,  sourceType =  element }, lower.Element)
+end
+
+return setmetatable({ kind =
+"struct" ,  type =
+"struct:" .. ( element ) ,  layout =
+lower . layout ( element , at , declarations , layouts , context ) }, lower.Element)
+
+end
+
+
+function lower . nameOf ( node )
+if node == nil or node . kind ~= "name" then
+return nil
+end
+
+local token = ( node ) . token
+
+return token ~= nil and ( token ) . text or nil
+end
+
+
+
+
+
+function lower . dottedName ( node )
+if node == nil then
+return nil
+end
+if node . kind == "name" then
+return lower . nameOf ( node )
+end
+if node . kind == "dotIndex" then
+local indexed = node
+if indexed . name == nil then
+return nil
+end
+
+local base = lower . dottedName ( indexed . obj )
+
+return base ~= nil and ( base ) .. "." .. ( indexed . name ) . text or nil
+end
+
+return nil
+end
+
+
+lower.Bound = {} lower.Bound.__index = lower.Bound
+
+
+
+
+
+
+
+
+
+lower.Kernel = {} lower.Kernel.__index = lower.Kernel
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+lower . UINT32_MAX = 4294967295
+
+
+lower . INT32_MIN = - 2147483648
+
+lower . INT32_MAX = 2147483647
+
+
+
+
+
+
+local function bitOperand ( value )
+if value . type == "i32" or value . type == "u32" then
+return true
+end
+if value . op ~= "constant" then
+return false
+end
+
+local number = tonumber ( ( value ) . value )
+
+return number ~= nil and number >= 0 and number <= lower . UINT32_MAX and number % 1 == 0
+end
+
+
+
+
+
+
+local function promote ( value , at , context )
+local widened = lower . conversion ( value , "f64" , value . source )
+if widened == nil then
+context . reject ( lower . site ( at ) , "arithmetic operands must both be numeric" )
+end
+
+return widened
+end
+
+
+
+
+
+
+local function widenLoad ( loaded , source )
+if loaded . type ~= "f32" then
+return loaded
+end
+
+return setmetatable({ op =  "widen_f32_f64" ,  value =  loaded ,  type =  "f64" ,  source =  source }, scalarIR.Convert)
+end
+
+
+
+
+
+
+local function spanRead ( node , activeIndex , kernel )
+local context = kernel . context
+local spanName = lower . nameOf ( node . obj )
+local param = spanName ~= nil and kernel . params [ spanName ] or nil
+local args = node . args ~= nil and ( node . args ) . exprs or { }
+local method = node . name ~= nil and ( node . name ) . text or ""
+local readable = param ~= nil and (
+param . kind == "read_span" and method == "get" or param . kind == "write_span" and method == "getMut"
+)
+if not readable then
+context . reject ( lower . site ( node ) , "span reads use input:get(index) or output:getMut(index)" )
+end
+if activeIndex == nil or # args ~= 1 or lower . nameOf ( args [ 1 ] ) ~= activeIndex then
+context . reject ( lower . site ( node ) , "span loads must use the active loop index exactly" )
+end
+
+local element = param . element
+local index = activeIndex
+if element . kind == "struct" then
+return setmetatable({ op =
+"element_ref" ,  span =
+spanName ,  index =
+index ,  layout =
+element . layout . name ,  mutable =
+param . kind == "write_span" ,  type =
+"ref:" .. element . layout . name ,  source =
+lower . site ( node ) }, scalarIR.ElementRef)
+
+end
+
+return widenLoad ( setmetatable({ op =
+
+"load" ,  span =
+spanName ,  index =
+index ,  type =
+element . type ,  source =
+lower . site ( node ) }, scalarIR.Load)
+,
+lower . site ( node )
+)
+end
+
+
+local function fieldRead ( node , object , kernel )
+local context = kernel . context
+local layoutName = object . type : match ( "^ref:(.+)$" )
+local layout = layoutName ~= nil and kernel . layouts . byName [ layoutName ] or nil
+if layout == nil then
+context . reject ( lower . site ( node ) , "native field access needs a reified struct element" )
+end
+
+local wanted = ( node . name ) . text
+local field = nil
+for _ , candidate in ipairs ( ( layout ) . fields ) do
+if candidate . name == wanted then
+field = candidate
+end
+end
+if field == nil then
+context . reject ( lower . site ( node ) , "struct " .. tostring ( layoutName ) .. " has no field " .. wanted )
+end
+
+return widenLoad ( setmetatable({ op =
+
+"field_load" ,  object =
+object ,  layout =
+layoutName ,  field =
+( field ) . name ,  type =
+( field ) . type ,  source =
+lower . site ( node ) }, scalarIR.FieldLoad)
+,
+lower . site ( node )
+)
+end
+
+
+local function binary ( node , left , right , kernel )
+local context = kernel . context
+local written = ( node . op ) . text
+local source = lower . site ( node )
+
+local arithmetic = admit . ARITHMETIC [ written ]
+if arithmetic ~= nil then
+return setmetatable({ op =
+arithmetic ,  left =
+promote ( left , node , context ) ,  right =
+promote ( right , node , context ) ,  type =
+"f64" ,  source =
+source }, scalarIR.Binary)
+
+end
+
+local bitwise = admit . BITWISE [ written ]
+if bitwise ~= nil then
+if not bitOperand ( left ) or not bitOperand ( right ) then
+context . reject ( source , "bitwise operands must be fixed 32-bit values or nonnegative uint32 literals" )
+end
+
+return setmetatable({ op =  bitwise ,  left =  left ,  right =  right ,  type =  "i32" ,  source =  source }, scalarIR.Binary)
+end
+
+local comparison = admit . COMPARISON [ written ]
+if comparison ~= nil then
+local numeric = { [ "f64" ] = true , [ "f32" ] = true , [ "i32" ] = true , [ "u32" ] = true }
+if left . type ~= right . type and not ( numeric [ left . type ] and numeric [ right . type ] ) then
+context . reject ( source , "comparison operands must have compatible types" )
+end
+
+return setmetatable({ op =  comparison ,  left =  left ,  right =  right ,  type =  "bool" ,  source =  source }, scalarIR.Binary)
+end
+
+if written == "and" or written == "or" then
+if left . type ~= "bool" or right . type ~= "bool" then
+context . reject ( source , "native and/or operands must both be boolean" )
+end
+
+return setmetatable({ op =  written ,  left =  left ,  right =  right ,  type =  "bool" ,  source =  source }, scalarIR.Binary)
+end
+
+context . reject ( source , "operator " .. tostring ( written ) .. " is not admitted" )
+
+return left
+end
+
+
+
+
+
+
+local function fixedCall (
+node ,
+path ,
+fixed ,
+args ,
+kernel
+)
+local context = kernel . context
+local source = lower . site ( node )
+if # args ~= fixed . arity then
+context . reject ( source , path .. " has an unsupported argument count" )
+end
+
+for position , argument in ipairs ( args ) do
+if argument . op == "constant" and fixed . operand ~= "f64" then
+local literal = argument
+local number = tonumber ( literal . value )
+if fixed . operand == "i32" then
+local exact = number ~= nil
+and number % 1 == 0
+and number >= lower . INT32_MIN
+and number <= lower . INT32_MAX
+if not exact then
+context . reject ( source , path .. " needs an exact int32 literal" )
+end
+args [
+position
+] = setmetatable({ op =
+"constant_i32" ,  value =
+literal . value ,  type =
+"i32" ,  source =
+literal . source }, scalarIR.IntConstant)
+
+else
+args [
+position
+] = setmetatable({ op =
+"narrow_f64_f32" ,  value =
+argument ,  type =
+"f32" ,  source =
+argument . source }, scalarIR.Convert)
+
+end
+elseif argument . type ~= fixed . operand then
+context . reject (
+source ,
+path .. " argument " .. tostring (
+position
+) .. " is " .. tostring ( argument . type ) .. " and was never established as " .. fixed . operand
+)
+end
+end
+
+if fixed . arity == 1 then
+if fixed . op == "f32_sqrt" then
+return setmetatable({ op =  "f32_sqrt" ,  value =  args [ 1 ] ,  type =  fixed . result ,  source =  source }, scalarIR.FixedUnary)
+end
+
+return setmetatable({ op =  fixed . op ,  value =  args [ 1 ] ,  type =  fixed . result ,  source =  source }, scalarIR.Convert)
+end
+if fixed . arity == 3 then
+return setmetatable({ op =  fixed . op ,  args =  args ,  type =  fixed . result ,  source =  source }, scalarIR.Corrected)
+end
+if fixed . op == "f32_min" or fixed . op == "f32_max" then
+return setmetatable({ op =
+fixed . op ,  left =
+args [ 1 ] ,  right =
+args [ 2 ] ,  type =
+fixed . result ,  source =
+source }, scalarIR.Corrected)
+
+end
+
+return setmetatable({ op =
+fixed . op ,  left =
+args [ 1 ] ,  right =
+args [ 2 ] ,  type =
+fixed . result ,  source =
+source }, scalarIR.Fixed)
+
+end
+
+
+local function mathCall (
+node ,
+path ,
+intrinsic ,
+args ,
+kernel
+)
+local context = kernel . context
+local source = lower . site ( node )
+if # args < intrinsic . min or intrinsic . max ~= nil and # args > ( intrinsic . max ) then
+context . reject ( source , path .. " has an unsupported argument count" )
+end
+for position , argument in ipairs ( args ) do
+local widened = lower . conversion ( argument , "f64" , argument . source )
+if widened == nil then
+context . reject ( source , path .. " arguments must be numeric" )
+end
+args [ position ] = widened
+end
+
+return setmetatable({ op =  "math" ,  intrinsic =  intrinsic . name ,  args =  args ,  type =  "f64" ,  source =  source }, scalarIR.Math)
+end
+
+
+local function call (
+node ,
+environment ,
+activeIndex ,
+kernel
+)
+local context = kernel . context
+local args = { }
+for _ , argument in ipairs ( node . args ~= nil and ( node . args ) . exprs or { } ) do
+args [ # args + 1 ] = lower . expression ( argument , environment , activeIndex , kernel )
+end
+
+local path = lower . dottedName ( node . obj )
+local fixed = path ~= nil and admit . fixed ( path ) or nil
+if fixed ~= nil then
+return fixedCall ( node , path , fixed , args , kernel )
+end
+
+local intrinsic = path ~= nil and admit . math ( path ) or nil
+if intrinsic ~= nil then
+return mathCall ( node , path , intrinsic , args , kernel )
+end
+
+local helperName = lower . nameOf ( node . obj )
+if helperName == nil then
+context . reject ( lower . site ( node ) , "call target " .. tostring ( path ) .. " is not an admitted intrinsic or helper" )
+end
+
+local helper = lower . helper ( helperName , node , kernel )
+if # args ~= # helper . params then
+context . reject ( lower . site ( node ) , "native helper argument count does not match" )
+end
+for position , argument in ipairs ( args ) do
+args [ position ] = lower . helperArgument ( argument , helper . params [ position ] . type , lower . site ( node ) , context )
+end
+
+return setmetatable({ op =
+"helper_call" ,  helper =
+helper . name ,  cName =
+helper . cName ,  args =
+args ,  type =
+# helper . resultTypes == 1 and helper . resultType or "multi" ,  resultTypes =
+helper . resultTypes ,  source =
+lower . site ( node ) }, scalarIR.HelperCall)
+
+end
+
+
+local function unary ( node , value , kernel )
+local written = ( node . op ) . text
+local source = lower . site ( node )
+if written == "-" and value . type == "f64" then
+return setmetatable({ op =  "neg" ,  value =  value ,  type =  "f64" ,  source =  source }, scalarIR.Unary)
+elseif written == "not" and value . type == "bool" then
+return setmetatable({ op =  "not" ,  value =  value ,  type =  "bool" ,  source =  source }, scalarIR.Unary)
+elseif written == "~" and bitOperand ( value ) then
+return setmetatable({ op =  "bnot" ,  value =  value ,  type =  "i32" ,  source =  source }, scalarIR.Unary)
+end
+
+kernel . context . reject ( source , "unary operator " .. tostring ( written ) .. " is not admitted for this type" )
+
+return value
+end
+
+
+
+
+
+function lower . expression (
+node ,
+environment ,
+activeIndex ,
+kernel
+)
+local context = kernel . context
+if node == nil then
+context . reject ( kernel . loopSource , "an expression is missing" )
+end
+node = node
+
+local kind = node . kind
+
+
+if kind == "paren" or kind == "castExpr" then
+local inner = kind == "paren" and ( node ) . expr or ( node ) . expr
+
+return lower . expression ( inner , environment , activeIndex , kernel )
+elseif kind == "name" then
+local name = lower . nameOf ( node )
+local bound = name ~= nil and environment [ name ] or nil
+if bound == nil then
+context . reject ( lower . site ( node ) , "value " .. tostring ( name ) .. " is not available in native code" )
+end
+
+
+
+
+
+local op = bound . kind == "uniform" and "uniform" or bound . kind == "helper_param" and "helper_param" or "local"
+
+return setmetatable({ op =
+op ,  name =
+name ,  type =
+bound . type ,  cName =
+bound . cName ,  mutable =
+bound . mutable ,  source =
+lower . site ( node ) }, scalarIR.Name)
+
+elseif kind == "number" then
+local token = ( node ) . token
+local value = token ~= nil and ( token ) . text or ""
+if tonumber ( value ) == nil then
+context . reject ( lower . site ( node ) , "the kernel needs a finite decimal numeric literal" )
+end
+
+return setmetatable({ op =  "constant" ,  value =  value ,  type =  "f64" ,  source =  lower . site ( node ) }, scalarIR.Constant)
+elseif kind == "trueExpr" or kind == "falseExpr" then
+return setmetatable({ op =  "bool" ,  value =  kind == "trueExpr" ,  type =  "bool" ,  source =  lower . site ( node ) }, scalarIR.Bool)
+elseif kind == "unop" and ( node ) . op ~= nil then
+local operator = node
+
+return unary ( operator , lower . expression ( operator . operand , environment , activeIndex , kernel ) , kernel )
+elseif kind == "methodCall" then
+return spanRead ( node , activeIndex , kernel )
+elseif kind == "dotIndex" and ( node ) . name ~= nil then
+local indexed = node
+
+return fieldRead ( indexed , lower . expression ( indexed . obj , environment , activeIndex , kernel ) , kernel )
+elseif kind == "binop" and ( node ) . op ~= nil then
+local operator = node
+
+return binary (
+operator ,
+lower . expression ( operator . lhs , environment , activeIndex , kernel ) ,
+lower . expression ( operator . rhs , environment , activeIndex , kernel ) ,
+kernel
+)
+elseif kind == "call" then
+return call ( node , environment , activeIndex , kernel )
+end
+
+context . reject ( lower . site ( node ) , "expression kind " .. tostring ( kind ) .. " is not admitted" )
+
+return setmetatable({ op =  "bool" ,  value =  false ,  type =  "bool" ,  source =  lower . site ( node ) }, scalarIR.Bool)
+end
+
+
+
+
+
+
+function lower . helperValueType ( spelling )
+if spelling == "boolean" then
+return "bool"
+elseif spelling == "number" or spelling == "float" or spelling == "integer" then
+return "f64"
+elseif spelling == "uint32" then
+return "u32"
+elseif spelling == "int32" then
+return "i32"
+end
+
+return nil
+end
+
+
+
+
+
+
+function lower . helper ( name , at , kernel )
+local context = kernel . context
+if kernel . helperState [ name ] == "lowering" then
+context . reject ( lower . site ( at ) , "recursive native helpers are not admitted" )
+end
+
+local known = kernel . helpers [ name ]
+if known ~= nil then
+return known
+end
+
+local declaration = kernel . helperDecls [ name ]
+if declaration == nil then
+context . reject ( lower . site ( at ) , "call target " .. name .. " is not a visible pure helper" )
+end
+kernel . helperState [ name ] = "lowering"
+
+local body = declaration . body
+if body == nil
+or body . generics ~= nil
+or body . varargParam ~= nil
+or body . captureTakes ~= nil
+or body . captureBorrows ~= nil
+then
+context . reject ( lower . site ( declaration ) , "native helpers must be non-generic, non-variadic, and non-capturing" )
+end
+
+local resultTypes = { }
+for _ , result in ipairs ( body . rets or { } ) do
+local resultType = lower . helperValueType ( lower . compactType ( result ) )
+if resultType == nil then
+context . reject ( lower . site ( result ) , "native helper results are numeric or boolean values" )
+end
+resultTypes [ # resultTypes + 1 ] = resultType
+end
+if # resultTypes == 0 then
+context . reject ( lower . site ( body ) , "native helpers need at least one result" )
+end
+
+local params = { }
+local environment = { }
+for _ , raw in ipairs ( body . params or { } ) do
+local paramName = raw . name ~= nil and ( raw . name ) . text or nil
+local paramType = lower . helperValueType ( lower . compactType ( raw . type ) )
+if paramName == nil or paramType == nil or raw . modeTok ~= nil then
+context . reject ( lower . site ( raw ) , "native helper parameters are unowned numeric or boolean values" )
+end
+if environment [ paramName ] ~= nil then
+context . reject ( lower . site ( raw ) , "duplicate helper parameter " .. ( paramName ) )
+end
+
+local param = setmetatable({ op =
+"helper_param" ,  name =
+paramName ,  type =
+paramType ,  cName =
+scalarIR . cIdentifier ( "a" , paramName ) ,  source =
+lower . site ( raw ) }, scalarIR.Name)
+
+params [ # params + 1 ] = param
+environment [ paramName ] = param
+end
+
+local statements = body . body ~= nil and ( body . body ) . stats or { }
+local returned = statements [ 1 ]
+local single = # statements == 1 and returned ~= nil and returned . kind == "returnStmt" and # (
+( returned ) . exprs or { }
+) == # resultTypes
+if not single then
+context . reject ( lower . site ( body . body or body ) , "a native helper body is one matching return list" )
+end
+
+local helper = setmetatable({ name =
+name ,  cName =
+kernel . symbol .. "_helper_" .. scalarIR . privateSymbol ( name ) : sub ( 4 ) ,  params =
+params ,  values =
+{ } ,  resultType =
+resultTypes [ 1 ] ,  resultTypes =
+resultTypes ,  source =
+lower . site ( declaration ) }, scalarIR.Helper)
+
+kernel . helpers [ name ] = helper
+
+for position , result in ipairs ( ( returned ) . exprs or { } ) do
+local value = lower . expression ( result , environment , nil , kernel )
+if value . type ~= resultTypes [ position ] then
+context . reject ( lower . site ( returned ) , "native helper result type does not match" )
+end
+helper . values [ position ] = value
+end
+kernel . helperState [ name ] = "done"
+kernel . helperOrder [ # kernel . helperOrder + 1 ] = helper
+
+return helper
+end
+
+
+
+local function inherit ( environment )
+local copied = { }
+for name , bound in pairs ( environment ) do
+copied [ name ] = bound
+end
+
+return copied
+end
+
+
+
+
+
+
+local function bind (
+name ,
+valueType ,
+mutable ,
+at ,
+environment ,
+kernel
+)
+if environment [ name ] ~= nil then
+kernel . context . reject ( lower . site ( at ) , "native locals may not shadow " .. name )
+end
+kernel . serial = kernel . serial + 1
+
+local binding = setmetatable({ kind =
+"local" ,  name =
+name ,  type =
+valueType ,  mutable =
+mutable ,  cName =
+scalarIR . cIdentifier ( "v" .. tostring ( kernel . serial ) , name ) ,  source =
+lower . site ( at ) }, scalarIR.Binding)
+
+environment [ name ] = binding
+
+return binding
+end
+
+
+local function localStmt (
+stat ,
+out ,
+environment ,
+kernel
+)
+local context = kernel . context
+local names = stat . names or { }
+local exprs = stat . exprs or { }
+if # names == 0 or # exprs == 0 then
+context . reject ( lower . site ( stat ) , "native locals must be initialized" )
+end
+
+local values = { }
+if # exprs == 1 then
+local only = lower . expression ( exprs [ 1 ] , environment , kernel . index , kernel )
+if only . type == "multi" then
+
+
+local call = only
+local resultTypes = call . resultTypes or { }
+if # resultTypes ~= # names then
+context . reject ( lower . site ( stat ) , "multiple-result helper count does not match local names" )
+end
+
+local bindings = { }
+for position , token in ipairs ( names ) do
+local annotated = lower . sourceValueType (
+lower . compactType ( stat . types ~= nil and ( stat . types ) [ position ] or nil )
+)
+local valueType = resultTypes [ position ]
+if annotated ~= nil and annotated ~= valueType then
+context . reject ( lower . site ( stat ) , "native local annotation does not match" )
+end
+bindings [ position ] = bind ( token . text , valueType , nil , stat , environment , kernel )
+end
+out [
+# out + 1
+] = setmetatable({ op =  "multi_let" ,  call =  call ,  bindings =  bindings ,  source =  lower . site ( stat ) }, scalarIR.MultiLet)
+
+return
+end
+values [ 1 ] = only
+else
+for _ , expression in ipairs ( exprs ) do
+local value = lower . expression ( expression , environment , kernel . index , kernel )
+if value . type == "multi" then
+context . reject ( lower . site ( expression ) , "a multiple-result call must be the only initializer" )
+end
+values [ # values + 1 ] = value
+end
+end
+
+if # values ~= # names then
+context . reject ( lower . site ( stat ) , "native local initializer count must match names" )
+end
+for position , token in ipairs ( names ) do
+local spelling = lower . compactType ( stat . types ~= nil and ( stat . types ) [ position ] or nil )
+local expected = spelling ~= "" and lower . sourceValueType ( spelling ) or values [ position ] . type
+if expected == nil then
+context . reject ( lower . site ( stat ) , "native local annotation " .. spelling .. " is not admitted" )
+end
+
+local value = lower . convert ( values [ position ] , expected , lower . site ( stat ) , context )
+local binding = bind (
+token . text ,
+expected ,
+( value ) . mutable ,
+stat ,
+environment ,
+kernel
+)
+out [
+# out + 1
+] = setmetatable({ op =
+"let" ,  name =
+token . text ,  cName =
+binding . cName ,  type =
+expected ,  value =
+value ,  source =
+lower . site ( stat ) }, scalarIR.Let)
+
+end
+end
+
+
+local function callStmt (
+stat ,
+out ,
+environment ,
+kernel
+)
+local context = kernel . context
+local call = stat . expr
+local spanName = call ~= nil and call . kind == "methodCall" and lower . nameOf ( ( call ) . obj ) or nil
+local output = spanName ~= nil and kernel . params [ spanName ] or nil
+local method = call ~= nil and call . kind == "methodCall" and ( call ) . name or nil
+local args = call ~= nil and call . kind == "methodCall" and (
+call
+) . args ~= nil and ( ( call ) . args ) . exprs or { }
+if output == nil or output . kind ~= "write_span" or method == nil or ( method ) . text ~= "set" then
+context . reject ( lower . site ( stat ) , "a native call statement must be output:set(index, value)" )
+end
+if # args ~= 2 or lower . nameOf ( args [ 1 ] ) ~= kernel . index then
+context . reject ( lower . site ( call ) , "span stores must use the active loop index exactly" )
+end
+
+local value = lower . expression ( args [ 2 ] , environment , kernel . index , kernel )
+out [
+# out + 1
+] = setmetatable({ op =
+"store" ,  span =
+spanName ,  index =
+kernel . index ,  value =
+lower . convert ( value , output . element . type , lower . site ( call ) , context ) ,  source =
+lower . site ( call ) }, scalarIR.Store)
+
+end
+
+
+local function assignTarget ( target , environment , kernel )
+local context = kernel . context
+if target . kind == "name" then
+local binding = environment [ tostring ( lower . nameOf ( target ) ) ]
+if binding == nil or binding . kind ~= "local" then
+context . reject ( lower . site ( target ) , "native assignment target must be a local" )
+end
+
+return setmetatable({ kind =  "local" ,  name =  binding . name ,  cName =  binding . cName ,  type =  binding . type }, scalarIR.Target)
+end
+
+local indexed = target
+if target . kind ~= "dotIndex" or indexed . name == nil then
+context . reject ( lower . site ( target ) , "native assignment targets are locals or mutable struct fields" )
+end
+
+local object = lower . expression ( indexed . obj , environment , kernel . index , kernel )
+local layoutName = object . type : match ( "^ref:(.+)$" )
+local layout = layoutName ~= nil and kernel . layouts . byName [ layoutName ] or nil
+if layout == nil or ( object ) . mutable ~= true then
+context . reject ( lower . site ( target ) , "native field assignment needs getMut(index)" )
+end
+
+local wanted = ( indexed . name ) . text
+local field = nil
+for _ , candidate in ipairs ( ( layout ) . fields ) do
+if candidate . name == wanted then
+field = candidate
+end
+end
+if field == nil then
+context . reject ( lower . site ( target ) , "unknown native struct field " .. wanted )
+end
+
+return setmetatable({ kind =
+"field" ,  object =
+object ,  layout =
+layoutName ,  field =
+( field ) . name ,  type =
+( field ) . type }, scalarIR.Target)
+
+end
+
+
+local function assignStmt (
+stat ,
+out ,
+environment ,
+kernel
+)
+local context = kernel . context
+local exprs = stat . exprs or { }
+local targets = stat . targets or { }
+
+local values = { }
+if # exprs == 1 then
+local only = lower . expression ( exprs [ 1 ] , environment , kernel . index , kernel )
+if only . type == "multi" then
+context . reject (
+lower . site ( stat ) ,
+"multiple-result helpers initialize locals; ordinary multiple assignment uses explicit values"
+)
+end
+values [ 1 ] = only
+else
+for _ , expression in ipairs ( exprs ) do
+values [ # values + 1 ] = lower . expression ( expression , environment , kernel . index , kernel )
+end
+end
+if # values ~= # targets then
+context . reject ( lower . site ( stat ) , "native assignment counts must match" )
+end
+
+local assignments = { }
+for position , target in ipairs ( targets ) do
+local lowered = assignTarget ( target , environment , kernel )
+assignments [
+position
+] = setmetatable({ target =
+lowered ,  value =
+lower . convert ( values [ position ] , lowered . type , lower . site ( stat ) , context ) }, scalarIR.Assignment)
+
+end
+out [ # out + 1 ] = setmetatable({ op =  "assign" ,  values =  assignments ,  source =  lower . site ( stat ) }, scalarIR.Assign)
+end
+
+
+
+
+
+local function forBound ( bound , at , kernel )
+if bound . op == "constant" then
+local number = tonumber ( ( bound ) . value )
+if number ~= nil and number == math . floor ( number ) then
+return setmetatable({ op =
+"constant_i32" ,  value =
+tostring ( number ) ,  type =
+"i32" ,  source =
+bound . source }, scalarIR.IntConstant)
+
+end
+end
+if bound . type ~= "i32" and bound . type ~= "u32" and bound . type ~= "f64" then
+kernel . context . reject ( lower . site ( at ) , "native for bounds must be numeric" )
+end
+
+return bound
+end
+
+
+function lower . block ( statements , environment , kernel )
+local context = kernel . context
+local out = { }
+
+
+local function nested ( body )
+local block = body
+
+return lower . block ( block ~= nil and ( block ) . stats or { } , inherit ( environment ) , kernel )
+end
+
+for _ , stat in ipairs ( statements ) do
+local kind = stat . kind
+if kind == "localStmt" then
+localStmt ( stat , out , environment , kernel )
+elseif kind == "callStmt" then
+callStmt ( stat , out , environment , kernel )
+elseif kind == "assignStmt" then
+assignStmt ( stat , out , environment , kernel )
+elseif kind == "ifStmt" then
+local branch = stat
+local clauses = { }
+for _ , arm in ipairs ( branch . clauses or { } ) do
+local condition = lower . expression ( arm . cond , environment , kernel . index , kernel )
+if condition . type ~= "bool" then
+context . reject ( lower . site ( arm . cond ) , "native branch conditions must be boolean" )
+end
+clauses [
+# clauses + 1
+] = setmetatable({ condition =  condition ,  body =  nested ( arm . body ) ,  source =  lower . site ( arm ) }, scalarIR.Clause)
+end
+
+local elseClause = branch . elseClause
+out [
+# out + 1
+] = setmetatable({ op =
+"if" ,  clauses =
+clauses ,  elseBody =
+elseClause ~= nil and nested ( ( elseClause ) . body ) or nil ,  source =
+lower . site ( stat ) }, scalarIR.If)
+
+elseif kind == "fornumStmt" then
+
+
+
+
+local loop = stat
+if loop . step ~= nil then
+context . reject ( lower . site ( stat ) , "a native nested for loop takes no explicit step" )
+end
+
+local from = forBound (
+lower . expression ( loop . start , environment , kernel . index , kernel ) ,
+stat ,
+kernel
+)
+local to = forBound (
+lower . expression ( loop . stop , environment , kernel . index , kernel ) ,
+stat ,
+kernel
+)
+if loop . var == nil then
+context . reject ( lower . site ( stat ) , "a native for loop needs an induction variable" )
+end
+
+local inner = inherit ( environment )
+local binding = bind ( ( loop . var ) . text , "i32" , nil , stat , inner , kernel )
+out [
+# out + 1
+] = setmetatable({ op =
+"fornum" ,  binding =
+binding ,  from =
+from ,  to =
+to ,  body =
+lower . block ( loop . body ~= nil and ( loop . body ) . stats or { } , inner , kernel ) ,  source =
+lower . site ( stat ) }, scalarIR.Fornum)
+
+elseif kind == "whileStmt" then
+
+
+
+
+
+
+local loop = stat
+local condition = lower . expression ( loop . cond , environment , kernel . index , kernel )
+if condition . type ~= "bool" then
+context . reject ( lower . site ( loop . cond ) , "native loop conditions must be boolean" )
+end
+out [
+# out + 1
+] = setmetatable({ op =
+"while" ,  condition =
+condition ,  body =
+nested ( loop . body ) ,  source =
+lower . site ( stat ) }, scalarIR.While)
+
+elseif kind == "doStmt" then
+out [
+# out + 1
+] = setmetatable({ op =  "block" ,  body =  nested ( ( stat ) . body ) ,  source =  lower . site ( stat ) }, scalarIR.Block)
+elseif kind == "breakStmt" then
+out [ # out + 1 ] = setmetatable({ op =  "break" ,  source =  lower . site ( stat ) }, scalarIR.Break)
+elseif kind == "continueStmt" then
+out [ # out + 1 ] = setmetatable({ op =  "continue" ,  source =  lower . site ( stat ) }, scalarIR.Continue)
+else
+context . reject (
+lower . site ( stat ) ,
+"statement kind " .. tostring ( kind ) .. " is not admitted in the native loop"
+)
+end
+end
+
+return out
+end
+
+
+function lower . dotCount ( node )
+if node == nil or node . kind ~= "dotIndex" then
+return nil
+end
+
+local indexed = node
+if indexed . name == nil or ( indexed . name ) . text ~= "count" then
+return nil
+end
+
+return lower . nameOf ( indexed . obj )
+end
+
+
+lower.Signature = {} lower.Signature.__index = lower.Signature
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function lower . parameters (
+raws ,
+declarations ,
+layouts ,
+context
+)
+local signature = setmetatable({ params =  { } ,  byName =  { } ,  spans =  { } ,  writes =  { } ,  reads =  { } }, lower.Signature)
+for _ , raw in ipairs ( raws ) do
+local name = raw . name ~= nil and ( raw . name ) . text or nil
+if name == nil then
+context . reject ( lower . site ( raw ) , "every kernel parameter must be named" )
+end
+if signature . byName [ name ] ~= nil then
+context . reject ( lower . site ( raw ) , "duplicate kernel parameter " .. ( name ) )
+end
+
+local spelling = lower . compactType ( raw . type )
+local mode = raw . modeTok ~= nil and ( raw . modeTok ) . text or nil
+local at = raw . type or raw
+local writeElement = lower . spanElement ( spelling , "span%.WriteSpan" , at , declarations , layouts , context )
+local readElement = lower . spanElement ( spelling , "span%.Span" , at , declarations , layouts , context )
+local region = "r" .. tostring ( # signature . spans )
+
+local param
+if writeElement ~= nil then
+if mode ~= "exclusive" then
+context . reject ( lower . site ( raw ) , "a writable float span must be declared exclusive" )
+end
+param = setmetatable({ kind =
+"write_span" ,  name =
+name ,  type =
+( writeElement ) . type ,  region =
+region ,  access =
+"readwrite" ,  ownership =
+"exclusive" ,  source =
+lower . site ( raw ) }, scalarIR.Param)
+
+param . element = writeElement
+signature . writes [ # signature . writes + 1 ] = param
+signature . spans [ # signature . spans + 1 ] = param
+elseif readElement ~= nil then
+if mode ~= "borrows" then
+context . reject ( lower . site ( raw ) , "a readable float span must be declared borrows" )
+end
+param = setmetatable({ kind =
+"read_span" ,  name =
+name ,  type =
+( readElement ) . type ,  region =
+region ,  access =
+"read" ,  ownership =
+"shared" ,  source =
+lower . site ( raw ) }, scalarIR.Param)
+
+param . element = readElement
+signature . reads [ # signature . reads + 1 ] = param
+signature . spans [ # signature . spans + 1 ] = param
+elseif spelling == "float" or spelling == "number" or spelling == "integer" then
+if mode ~= nil then
+context . reject ( lower . site ( raw ) , "a uniform float parameter has no ownership mode" )
+end
+param = setmetatable({ kind =
+"uniform" ,  name =
+name ,  type =
+spelling == "float" and "f32" or "f64" ,  sourceType =
+spelling ,  source =
+lower . site ( raw ) }, scalarIR.Param)
+
+elseif spelling == "uint32" or spelling == "int32" then
+if mode ~= nil then
+context . reject ( lower . site ( raw ) , "a uniform integer parameter has no ownership mode" )
+end
+param = setmetatable({ kind =
+"uniform" ,  name =
+name ,  type =
+spelling == "uint32" and "u32" or "i32" ,  sourceType =
+spelling ,  source =
+lower . site ( raw ) }, scalarIR.Param)
+
+else
+context . reject ( lower . site ( at ) , "parameter type " .. spelling .. " is not admitted" )
+param = setmetatable({ kind =  "uniform" ,  name =  name ,  type =  "f64" }, scalarIR.Param)
+end
+
+signature . params [ # signature . params + 1 ] = param
+signature . byName [ name ] = param
+end
+
+return signature
+end
+
+
+
+
+
+function lower . regions ( spans )
+local regions = { }
+for position , param in ipairs ( spans ) do
+regions [
+position
+] = setmetatable({ id =
+param . region ,  param =
+param . name ,  access =
+param . access ,  proof =
+tostring ( param . ownership ) .. "_borrow" }, scalarIR.Region)
+
+end
+
+local facts = { }
+for left = 1 , # spans do
+for right = left + 1 , # spans do
+local hasWrite = spans [ left ] . kind == "write_span" or spans [ right ] . kind == "write_span"
+facts [
+# facts + 1
+] = setmetatable({ relation =
+hasWrite and "disjoint" or "may_alias" ,  left =
+spans [ left ] . region ,  right =
+spans [ right ] . region ,  proof =
+hasWrite and "exclusive_borrow" or "shared_borrows" }, scalarIR.AliasFact)
+
+end
+end
+
+return regions , facts
+end
+
+
+
+
+
+
+function lower . guardClause ( stat , shapeWhy , bodyWhy , context )
+local branch = stat
+if stat == nil or stat . kind ~= "ifStmt" or # ( branch . clauses or { } ) ~= 1 or branch . elseClause ~= nil then
+context . reject ( lower . site ( stat ) , shapeWhy )
+end
+
+local clause = ( branch . clauses ) [ 1 ]
+local body = clause . body ~= nil and ( clause . body ) . stats or { }
+local first = body [ 1 ]
+local call = first ~= nil and first . kind == "callStmt" and ( first ) . expr or nil
+if # body ~= 1 or call == nil or call . kind ~= "call" or lower . nameOf ( ( call ) . obj ) ~= "error" then
+context . reject ( lower . site ( stat ) , bodyWhy )
+end
+
+return clause
+end
+
+
+
+
+
+function lower . lengthGuards (
+stat ,
+clause ,
+signature ,
+context
+)
+local primary = signature . writes [ 1 ]
+local guarded = { }
+
+
+local function collect ( expr )
+local operator = expr
+if expr ~= nil and expr . kind == "binop" and operator . op ~= nil and (
+operator . op
+) . text == "or" then
+collect ( operator . lhs )
+collect ( operator . rhs )
+
+return
+end
+if expr == nil or expr . kind ~= "binop" or operator . op == nil or ( operator . op ) . text ~= "~=" then
+context . reject ( lower . site ( expr or stat ) , "the guard may only compare span counts with ~=" )
+end
+
+local left , right = lower . dotCount ( operator . lhs ) , lower . dotCount ( operator . rhs )
+local other = nil
+if left == primary . name then
+other = right
+elseif right == primary . name then
+other = left
+end
+
+local named = other ~= nil and signature . byName [ other ] or nil
+if named == nil or named . region == nil or other == primary . name then
+context . reject ( lower . site ( expr ) , "each guard comparison must compare the primary output with another span" )
+end
+if guarded [ other ] ~= nil then
+context . reject ( lower . site ( expr ) , "duplicate length guard for " .. ( other ) )
+end
+guarded [ other ] = lower . site ( expr )
+end
+
+collect ( clause . cond )
+
+local guards = { }
+for _ , span in ipairs ( signature . spans ) do
+if span . name ~= primary . name then
+if guarded [ span . name ] == nil then
+context . reject ( lower . site ( stat ) , "the length guard does not cover span " .. span . name )
+end
+guards [
+# guards + 1
+] = setmetatable({ op =
+"equal_count" ,  left =
+primary . name ,  right =
+span . name ,  source =
+guarded [ span . name ] }, scalarIR.Guard)
+
+end
+end
+
+return guards
+end
+
+
+
+
+
+
+
+function lower . rangeGuard (
+stat ,
+clause ,
+signature ,
+context
+)
+local primary = signature . writes [ 1 ]
+local written = lower . compactType ( clause . cond )
+local firstName , lastName = written : match ( "^([%a_][%w_]*)<1or([%a_][%w_]*)>[%a_][%w_]*%.countor" )
+local expected = firstName ~= nil and (
+tostring (
+firstName
+) .. "<1or" .. tostring (
+lastName
+) .. ">" .. primary . name .. ".countor" .. tostring ( firstName ) .. ">" .. tostring ( lastName ) .. "+1"
+) or ""
+if written ~= expected then
+context . reject (
+lower . site ( clause . cond ) ,
+"range guard must be `first < 1 or last > output.count or first > last + 1`"
+)
+end
+
+local first = signature . byName [ tostring ( firstName ) ]
+local last = signature . byName [ tostring ( lastName ) ]
+if first == nil
+or last == nil
+or first . kind ~= "uniform"
+or last . kind ~= "uniform"
+or first . sourceType ~= "integer"
+or last . sourceType ~= "integer"
+then
+context . reject ( lower . site ( clause . cond ) , "range bounds must be uniform integer parameters" )
+end
+
+return setmetatable({ first =
+tostring ( firstName ) ,  last =
+tostring ( lastName ) ,  count =
+primary . name ,  source =
+lower . site ( stat ) }, scalarIR.RangeGuard)
+
+end
+
+
+
+
+
+
+function lower . loopIndex (
+loop ,
+rangeGuard ,
+signature ,
+context
+)
+local primary = signature . writes [ 1 ]
+if loop . kind ~= "fornumStmt" then
+context . reject ( lower . site ( loop ) , "the final statement must be a numeric for loop" )
+end
+
+local counted = loop
+local start = counted . start
+local literal = start ~= nil and start . kind == "number" and ( start ) . token or nil
+local first = lower . nameOf ( start ) or ( literal ~= nil and ( literal ) . text or nil )
+if first ~= ( rangeGuard ~= nil and ( rangeGuard ) . first or "1" ) then
+context . reject ( lower . site ( start or loop ) , "kernel loop start must match its verified range" )
+end
+if counted . step ~= nil then
+context . reject ( lower . site ( counted . step ) , "the first subset does not admit an explicit loop step" )
+end
+
+local stop = lower . nameOf ( counted . stop ) or lower . dotCount ( counted . stop )
+local wanted = rangeGuard ~= nil and ( rangeGuard ) . last or primary . name
+if stop ~= wanted then
+context . reject ( lower . site ( counted . stop or loop ) , "the loop bound must match its verified range" )
+end
+if counted . var == nil then
+context . reject ( lower . site ( loop ) , "the kernel loop needs an index variable" )
+end
+
+return ( counted . var ) . text
+end
+
+
+lower.Application = {} lower.Application.__index = lower.Application
+
+
+
+
+
+
+
+
+
+
+
+
+
+lower.Declarations = {} lower.Declarations.__index = lower.Declarations
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function lower . scan ( chunk , checked )
+local found = setmetatable({ applications =  { } ,  helpers =  { } ,  structs =  { } }, lower.Declarations)
+for _ , block in ipairs ( chunk . blocks or { } ) do
+for _ , stat in ipairs ( ( block ) . stats or { } ) do
+if stat . kind == "pragmaStmt" then
+local chain = { }
+local cursor = stat
+while cursor ~= nil and cursor . kind == "pragmaStmt" do
+chain [ # chain + 1 ] = cursor
+cursor = ( cursor ) . stat
+end
+
+local isAot = false
+for _ , link in ipairs ( chain ) do
+if link . name ~= nil and ( link . name ) . text == "aot" then
+isAot = true
+end
+end
+if checked then
+local decorated = cursor
+isAot = decorated ~= nil and (
+decorated
+) . body ~= nil and ( ( decorated ) . body ) . aotRequired == true
+end
+if isAot then
+found . applications [
+# found . applications + 1
+] = setmetatable({ chain =  chain ,  tail =  cursor ,  at =  stat }, lower.Application)
+end
+elseif stat . kind == "localFuncStmt" and ( stat ) . name ~= nil then
+local declaration = stat
+found . helpers [ ( declaration . name ) . text ] = declaration
+elseif stat . kind == "recordDecl" then
+local declaration = stat
+if declaration . declKind == "struct" and declaration . name ~= nil then
+found . structs [ ( declaration . name ) . text ] = declaration
+end
+end
+end
+end
+
+return found
+end
+
+
+lower.Contract = {} lower.Contract.__index = lower.Contract
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function lower . contract (
+application ,
+body ,
+checked ,
+context
+)
+local relaxed = body . relaxedGuarantees
+local contract = setmetatable({ fpContract =
+relaxed ~= nil and relaxed [ "fp-contract" ] == true ,  wantsLanes =
+body . lanesDeclined ~= true ,  lanesRequired =
+body . lanesRequired == true }, lower.Contract)
+
+if checked then
+return contract
+end
+
+for _ , link in ipairs ( application . chain ) do
+local written = link . name ~= nil and ( link . name ) . text or nil
+if written == "aot" then
+for _ , argument in ipairs ( link . annotationArgs or { } ) do
+local name = argument . name ~= nil and ( argument . name ) . text or nil
+if name ~= "lanes" then
+context . reject ( lower . site ( link ) , "@aot takes lanes = true, lanes = false, or nothing" )
+end
+
+local value = argument . expr
+if value ~= nil and value . kind == "falseExpr" then
+contract . wantsLanes = false
+end
+if value ~= nil and value . kind == "trueExpr" then
+contract . lanesRequired = true
+end
+end
+elseif written == "relax" then
+for _ , argument in ipairs ( link . annotationArgs or { } ) do
+local token = argument . expr ~= nil and cst . firstToken ( argument . expr ) or nil
+local text = token ~= nil and ( token ) . text or ""
+if text : sub ( 1 , 1 ) == "\"" or text : sub ( 1 , 1 ) == "'" then
+text = text : sub ( 2 , - 2 )
+end
+if text == "fp-contract" then
+contract . fpContract = true
+end
+end
+end
+end
+
+return contract
+end
+
+
+
+
+
+
+function lower . kernelBody ( application , context )
+local fn = application . tail
+if fn == nil or fn . kind ~= "localFuncStmt" then
+context . reject ( lower . site ( fn or application . at ) , "@aot must decorate a local function with a visible body" )
+end
+
+local declaration = fn
+local body = declaration . body
+if body == nil
+or body . generics ~= nil
+or body . varargParam ~= nil
+or body . captureTakes ~= nil
+or body . captureBorrows ~= nil
+then
+context . reject ( lower . site ( body or fn ) , "generic, variadic, and capturing kernels are not admitted" )
+end
+
+local funcbody = body
+local rets = funcbody . rets or { }
+if # rets ~= 1 or lower . compactType ( rets [ 1 ] ) ~= "nil" then
+context . reject ( lower . site ( funcbody ) , "the map-kernel prototype must return nil" )
+end
+
+return declaration , funcbody
+end
+
+
+
+
+
+
+function lower . program (
+declarations ,
+application ,
+checked ,
+context
+)
+local fn , body = lower . kernelBody ( application , context )
+local contract = lower . contract ( application , body , checked , context )
+
+local layouts = setmetatable({ ordered =  { } ,  byName =  { } }, lower.Layouts)
+local signature = lower . parameters ( ( body . params or { } ) , declarations . structs , layouts , context )
+if # signature . writes == 0 then
+context . reject ( lower . site ( body ) , "the map-kernel prototype needs a writable span" )
+end
+if # signature . reads == 0 then
+context . reject ( lower . site ( body ) , "the map-kernel prototype needs a readable span" )
+end
+
+local primary = signature . writes [ 1 ]
+local regions , aliasFacts = lower . regions ( signature . spans )
+
+local statements = body . body ~= nil and ( body . body ) . stats or { }
+if # statements ~= 2 and # statements ~= 3 then
+context . reject (
+lower . site ( body . body or body ) ,
+"the admitted body is a length guard, optional range guard, and one numeric loop"
+)
+end
+
+local guards = lower . lengthGuards (
+statements [ 1 ] ,
+lower . guardClause (
+statements [ 1 ] ,
+"the first statement must be a single length-mismatch guard" ,
+"a length guard must call error directly" ,
+context
+) ,
+signature ,
+context
+)
+
+local rangeGuard = nil
+if # statements == 3 then
+rangeGuard = lower . rangeGuard (
+statements [ 2 ] ,
+lower . guardClause (
+statements [ 2 ] ,
+"the optional second statement must be a range guard" ,
+"a range guard must call error directly" ,
+context
+) ,
+signature ,
+context
+)
+end
+
+local loop = statements [ # statements ]
+local index = lower . loopIndex ( loop , rangeGuard , signature , context )
+local name = ( fn . name ) . text
+local kernel = setmetatable({ params =
+signature . byName ,  layouts =
+layouts ,  helperDecls =
+declarations . helpers ,  helpers =
+{ } ,  helperOrder =
+{ } ,  helperState =
+{ } ,  symbol =
+scalarIR . privateSymbol ( name ) ,  loopSource =
+lower . site ( loop ) ,  index =
+index ,  serial =
+0 ,  context =
+context }, lower.Kernel)
+
+
+local environment = { }
+for _ , param in ipairs ( signature . params ) do
+if param . kind == "uniform" then
+environment [ param . name ] = param
+end
+end
+
+local counted = loop
+local body_ = lower . block ( counted . body ~= nil and ( counted . body ) . stats or { } , environment , kernel )
+if # body_ == 0 then
+context . reject ( lower . site ( counted . body or loop ) , "the native loop body may not be empty" )
+end
+
+return setmetatable({ version =
+scalarIR . VERSION ,  name =
+name ,  symbol =
+scalarIR . privateSymbol ( name ) ,  fpContract =
+contract . fpContract ,  wantsLanes =
+contract . wantsLanes ,  lanesRequired =
+contract . lanesRequired ,  params =
+signature . params ,  layouts =
+layouts . ordered ,  regions =
+regions ,  aliasFacts =
+aliasFacts ,  guards =
+guards ,  rangeGuard =
+rangeGuard ,  helpers =
+kernel . helperOrder ,  loop =  setmetatable({ index =
+
+index ,  first =
+rangeGuard ~= nil and ( rangeGuard ) . first or 1 ,  last =
+rangeGuard ~= nil and ( rangeGuard ) . last or primary . name ,  count =
+primary . name ,  statements =
+body_ ,  source =
+lower . site ( loop ) }, scalarIR.Loop) ,  source =
+
+lower . site ( fn ) }, scalarIR.Program)
+
+end
+
+return lower
+
+end
+package.preload["nupp.compiler.aot.rewrite"] = function(...)
+_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath) local function __nuppLazy(target,name,loader)local meta=getmetatable(target)or{};local loaders=meta.__nuppLoaders;if not loaders then loaders={};local prior=meta.__index;meta.__nuppLoaders=loaders;meta.__index=function(t,k)local load=loaders[k];if load then local value=load(k);loaders[k]=nil;if value==nil then value=rawget(t,k)else rawset(t,k,value)end;return value end;if type(prior)=="function"then return prior(t,k)elseif prior then return prior[k]end end;setmetatable(target,meta)end;if name~=nil and rawget(target,name)==nil and loaders[name]==nil then loaders[name]=loader end end local m=__nuppMath;local pi,tau=math.pi,2*math.pi function m.lerp(from,to,t)if t==0 then return from elseif t==1 then return to end;return from+(to-from)*t end function m.wrapAngle(radians)return(radians+pi)%tau-pi end function m.deltaAngle(from,to)return m.wrapAngle(to-from)end local b=bit;local function ui32(x)x=b.tobit(x);return x<0 and x+4294967296 or x end local function mul32(a,c)local al,cl=a%65536,c%65536;local ah,ch=math.floor(a/65536),math.floor(c/65536);return b.tobit(al*cl+((ah*cl+al*ch)%65536)*65536)end local i32,u32={},{};m.i32=i32;m.u32=u32 function i32.wrap(a)return b.tobit(a)end;function u32.wrap(a)return ui32(a)end function i32.add(a,c)return b.tobit(a+c)end;function i32.sub(a,c)return b.tobit(a-c)end;function i32.mul(a,c)return mul32(ui32(a),ui32(c))end function i32.andBits(a,c)return b.band(a,c)end;function i32.orBits(a,c)return b.bor(a,c)end;function i32.xorBits(a,c)return b.bxor(a,c)end;function i32.notBits(a)return b.bnot(a)end function i32.shiftLeft(a,c)return b.lshift(a,b.band(c,31))end;function i32.shiftRightArithmetic(a,c)return b.arshift(a,b.band(c,31))end function i32.rotateLeft(a,c)return b.rol(a,b.band(c,31))end;function i32.rotateRight(a,c)return b.ror(a,b.band(c,31))end function i32.lessThan(a,c)return b.tobit(a)<b.tobit(c)end;function i32.lessOrEqual(a,c)return b.tobit(a)<=b.tobit(c)end function i32.fromU32(a)return b.tobit(a)end;function i32.toU32(a)return ui32(a)end function u32.add(a,c)return ui32(a+c)end;function u32.sub(a,c)return ui32(a-c)end;function u32.mul(a,c)return ui32(mul32(ui32(a),ui32(c)))end function u32.andBits(a,c)return ui32(b.band(a,c))end;function u32.orBits(a,c)return ui32(b.bor(a,c))end;function u32.xorBits(a,c)return ui32(b.bxor(a,c))end;function u32.notBits(a)return ui32(b.bnot(a))end function u32.shiftLeft(a,c)return ui32(b.lshift(a,b.band(c,31)))end;function u32.shiftRightLogical(a,c)return ui32(b.rshift(a,b.band(c,31)))end function u32.rotateLeft(a,c)return ui32(b.rol(a,b.band(c,31)))end;function u32.rotateRight(a,c)return ui32(b.ror(a,b.band(c,31)))end function u32.lessThan(a,c)return ui32(a)<ui32(c)end;function u32.lessOrEqual(a,c)return ui32(a)<=ui32(c)end function u32.fromI32(a)return ui32(a)end;function u32.toI32(a)return b.tobit(a)end local ffi=require("ffi");local fh=ffi.new("union {float f;uint32_t u;}[1]");local f32={};m.f32=f32 local CANON=2143289344;local PINF=2139095040;local NINF=4286578688;local MAX=2139095039;local NMAX=4286578687 local function nanbits(bits)return b.band(bits,2139095040)==2139095040 and b.band(bits,8388607)~=0 end local function putbits(bits)if nanbits(bits)then bits=CANON end;fh[0].u=bits;return tonumber(fh[0].f)end local function bits32(value)fh[0].f=value;local bits=tonumber(fh[0].u);if nanbits(bits)then bits=CANON;fh[0].u=bits end;return bits end local function round32(value)fh[0].f=value;local bits=tonumber(fh[0].u);if nanbits(bits)then fh[0].u=CANON end;return tonumber(fh[0].f)end local function narrow32(value)fh[0].f=value;return tonumber(fh[0].f)end local function comparedd(hi,lo,value)local d=hi-value;if d>-lo then return 1 elseif d<-lo then return-1 end;return 0 end local function nextup(value,bits)if bits==PINF then return value,bits end;if bits==NINF then return putbits(NMAX),NMAX end;if b.band(bits,2147483648)~=0 then if bits==2147483648 then return putbits(1),1 end;bits=bits-1 else bits=bits+1 end;return putbits(bits),bits end local function nextdown(value,bits)if bits==NINF then return value,bits end;if bits==PINF then return putbits(MAX),MAX end;if b.band(bits,2147483648)~=0 then bits=bits+1 else if bits==0 then return putbits(2147483649),2147483649 end;bits=bits-1 end;return putbits(bits),bits end local function rounddd(hi,lo)local value=round32(hi);local bits=bits32(value);if nanbits(bits)then return putbits(CANON)end;if bits==PINF then local threshold=3.4028235677973366e38;if comparedd(hi,lo,threshold)<0 then return putbits(MAX)end;return value elseif bits==NINF then local threshold=-3.4028235677973366e38;if comparedd(hi,lo,threshold)>0 then return putbits(NMAX)end;return value end;local side=comparedd(hi,lo,value);if side==0 then return value end;local other,otherbits;if side>0 then other,otherbits=nextup(value,bits)else other,otherbits=nextdown(value,bits)end;local midpoint=(value+other)*0.5;local toward=comparedd(hi,lo,midpoint);if side<0 then toward=-toward end;if toward>0 or toward==0 and b.band(bits,1)~=0 then return putbits(otherbits)end;return value end function f32.narrow(a)return narrow32(a)end;function f32.round(a)return round32(a)end;function f32.add(a,c)return round32(round32(a)+round32(c))end;function f32.sub(a,c)return round32(round32(a)-round32(c))end;function f32.mul(a,c)return round32(round32(a)*round32(c))end;function f32.div(a,c)return round32(round32(a)/round32(c))end;function f32.sqrt(a)return round32(math.sqrt(round32(a)))end function f32.min(a,c)a,c=round32(a),round32(c);if a~=a or c~=c then return putbits(CANON)end;if a==c then local ab,cb=bits32(a),bits32(c);if a==0 and(b.band(ab,2147483648)~=0 or b.band(cb,2147483648)~=0)then return putbits(2147483648)end;return a end;return a<c and a or c end function f32.max(a,c)a,c=round32(a),round32(c);if a~=a or c~=c then return putbits(CANON)end;if a==c then local ab,cb=bits32(a),bits32(c);if a==0 and b.band(ab,2147483648)~=0 and b.band(cb,2147483648)~=0 then return putbits(2147483648)elseif a==0 then return putbits(0)end;return a end;return a>c and a or c end function f32.fma(a,c,d)a,c,d=round32(a),round32(c),round32(d);local product=a*c;if product~=product or product==math.huge or product==-math.huge then return round32(product+d)end;local sum=product+d;local carry=sum-product;local error=(product-(sum-carry))+(d-carry);return rounddd(sum,error)end function f32.fromBits(bits)return putbits(ui32(bits))end;function f32.toBits(value)return bits32(round32(value))end local v={};m.vec2=v function v.add(ax,ay,bx,by)return ax+bx,ay+by end function v.subtract(ax,ay,bx,by)return ax-bx,ay-by end function v.scale(x,y,f)return x*f,y*f end function v.dot(ax,ay,bx,by)return ax*bx+ay*by end function v.cross(ax,ay,bx,by)return ax*by-ay*bx end function v.lengthSquared(x,y)return x*x+y*y end function v.length(x,y)return math.sqrt(x*x+y*y)end function v.distanceSquared(ax,ay,bx,by)local x,y=bx-ax,by-ay;return x*x+y*y end function v.distance(ax,ay,bx,by)return math.sqrt(v.distanceSquared(ax,ay,bx,by))end function v.normalize(x,y)local length=v.length(x,y);if length==0 then return 0,0 end;return x/length,y/length end function v.lerp(ax,ay,bx,by,t)if t==0 then return ax,ay elseif t==1 then return bx,by end;return ax+(bx-ax)*t,ay+(by-ay)*t end function v.moveTowards(ax,ay,bx,by,d)if d<=0 then return ax,ay end;local x,y=bx-ax,by-ay;local squared=x*x+y*y;if squared==0 or squared<=d*d then return bx,by end;local f=d/math.sqrt(squared);return ax+x*f,ay+y*f end function v.rotate(x,y,r)local c,s=math.cos(r),math.sin(r);return x*c-y*s,x*s+y*c end function v.angle(x,y)if x==0 and y==0 then return 0 end;return math.atan2(y,x)end function v.angleBetween(ax,ay,bx,by)if(ax==0 and ay==0)or(bx==0 and by==0)then return 0 end;return math.atan2(math.abs(v.cross(ax,ay,bx,by)),v.dot(ax,ay,bx,by))end function v.signedAngleBetween(ax,ay,bx,by)if(ax==0 and ay==0)or(bx==0 and by==0)then return 0 end;local a=math.atan2(v.cross(ax,ay,bx,by),v.dot(ax,ay,bx,by));return a==pi and-pi or a end function v.project(x,y,ox,oy)local d=ox*ox+oy*oy;if d==0 then return 0,0 end;local f=(x*ox+y*oy)/d;return ox*f,oy*f end function v.reflect(x,y,nx,ny)local d=nx*nx+ny*ny;if d==0 then return x,y end;local f=2*(x*nx+y*ny)/d;return x-nx*f,y-ny*f end;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+local lane = require ( "nupp.compiler.aot.lane" )
+local scalarIR = require ( "nupp.compiler.aot.scalar" )
+
+local rewrite = { }
+
+
+
+
+
+rewrite.State = {} rewrite.State.__index = rewrite.State
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+rewrite . ELEMENTS = { [ "f64" ] = true , [ "f32" ] = true , [ "i32" ] = true , [ "u32" ] = true , [ "bool" ] = true , }
+
+
+function rewrite . asElement ( scalarType )
+if rewrite . ELEMENTS [ scalarType ] == true then
+return scalarType
+end
+
+return nil
+end
+
+
+
+
+
+
+
+function rewrite . constantFits ( node , element )
+if node . op ~= "constant" then
+return false
+end
+local number = tonumber ( ( node ) . value )
+if number == nil then
+return false
+elseif element == "i32" then
+return number % 1 == 0 and number >= - 2147483648 and number <= 2147483647
+elseif element == "f32" then
+
+
+
+return nupp . math . f32 . narrow ( number ) == number
+end
+
+return element == "f64"
+end
+
+
+
+function rewrite . vectorFor ( state , element )
+return state . shape . vectorFor [ element ]
+end
+
+
+
+
+
+
+function rewrite . carriesExactly ( state , element )
+return state . shape . vectorFor [ element ] == element .. "x" .. tostring ( state . shape . lanes )
+end
+
+
+
+
+
+
+
+function rewrite . comparisonElement ( left , right )
+local leftElement = rewrite . asElement ( left . type )
+local rightElement = rewrite . asElement ( right . type )
+if leftElement == nil or rightElement == nil then
+return "f64"
+elseif leftElement == rightElement then
+return leftElement
+elseif rewrite . constantFits ( right , leftElement ) then
+return leftElement
+elseif rewrite . constantFits ( left , rightElement ) then
+return rightElement
+end
+
+return "f64"
+end
+
+
+
+
+
+
+
+
+
+rewrite . ARITHMETIC = { [ "add" ] = "add" , [ "sub" ] = "sub" , [ "mul" ] = "mul" , [ "div" ] = "div" , }
+
+rewrite . COMPARISON = { [ "lt" ] = "lt" , [ "le" ] = "le" , [ "gt" ] = "gt" , [ "ge" ] = "ge" , [ "eq" ] = "eq" , [ "ne" ] = "ne" , }
+
+
+rewrite . BITWISE = {
+[ "band" ] = "and" ,
+[ "bor" ] = "or" ,
+[ "bxor" ] = "xor" ,
+[ "bnot" ] = "not" ,
+[ "lshift" ] = "shl" ,
+[ "rshift" ] = "shr" ,
+[ "arshift" ] = "sar" ,
+}
+
+
+rewrite . FIXED = {
+[ "f32_add" ] = { verb = "add" , element = "f32" } ,
+[ "f32_sub" ] = { verb = "sub" , element = "f32" } ,
+[ "f32_mul" ] = { verb = "mul" , element = "f32" } ,
+[ "f32_div" ] = { verb = "div" , element = "f32" } ,
+[ "i32_add" ] = { verb = "add" , element = "i32" } ,
+[ "i32_sub" ] = { verb = "sub" , element = "i32" } ,
+[ "i32_mul" ] = { verb = "mul" , element = "i32" } ,
+}
+
+
+
+rewrite . CORRECTED = {
+[ "f32_min" ] = { helper = "nupp_f32_min" , arity = 2 } ,
+[ "f32_max" ] = { helper = "nupp_f32_max" , arity = 2 } ,
+[ "f32_fma" ] = { helper = "nupp_f32_fma" , arity = 3 } ,
+}
+
+
+
+
+
+
+function rewrite . varying ( node , state )
+if node == nil then
+return false
+end
+local operation = node . op
+if operation == "element_ref" or operation == "load" then
+return ( node ) . index == state . index
+elseif operation == "local" then
+local name = ( node ) . name
+
+return state . varyingLocals [ name ] == true or state . refBindings [ name ] ~= nil
+elseif operation == "helper_param" then
+return state . helperBindings [ ( node ) . name ] ~= nil
+elseif operation == "uniform" or operation == "constant" or operation == "constant_i32" or operation == "bool" then
+return false
+elseif operation == "field_load" then
+return rewrite . varying ( ( node ) . object , state )
+end
+
+
+local binary = node
+if binary . left ~= nil or binary . right ~= nil then
+return rewrite . varying ( binary . left , state ) or rewrite . varying ( binary . right , state )
+end
+local unary = node
+if unary . value ~= nil then
+return rewrite . varying ( unary . value , state )
+end
+for _ , argument in ipairs ( ( node ) . args or { } ) do
+if rewrite . varying ( argument , state ) then
+return true
+end
+end
+
+return false
+end
+
+
+
+
+
+
+
+local function asElement ( node , element , state )
+if node . type == element then
+return node
+end
+if element == "f64" then
+if node . type == "f32" then
+return setmetatable({ op =  "widen_f32_f64" ,  value =  node ,  type =  "f64" ,  source =  node . source }, scalarIR.Convert)
+elseif node . type == "i32" or node . type == "u32" then
+return setmetatable({ op =  "int_to_f64" ,  value =  node ,  type =  "f64" ,  source =  node . source }, scalarIR.Convert)
+end
+end
+if element == "i32" and node . type == "u32" then
+return node
+end
+
+if rewrite . constantFits ( node , element ) then
+if element == "i32" then
+return setmetatable({ op =
+"constant_i32" ,  value =
+( node ) . value ,  type =
+"i32" ,  source =
+node . source }, scalarIR.IntConstant)
+
+else
+return setmetatable({ op =  "narrow_f64_f32" ,  value =  node ,  type =  "f32" ,  source =  node . source }, scalarIR.Convert)
+end
+end
+state . reject ( "a uniform " .. tostring ( node . type ) .. " cannot enter " .. state . shape . name )
+
+return node
+end
+
+
+local function elementOf ( vector )
+return ( vector : match ( "^(%a%d+)x" ) or "f64" )
+end
+
+
+function rewrite . splat ( node , scalarType , state )
+local vector = state . shape . vectorFor [ scalarType ]
+if vector == nil or vector == state . shape . mask then
+state . reject ( "a uniform " .. tostring ( node . type ) .. " cannot enter " .. state . shape . name )
+end
+local element = elementOf ( vector )
+
+return setmetatable({ op =
+"vsplat" ,  args =
+{ asElement ( node , element , state ) } ,  element =
+element ,  type =
+vector ,  source =
+node . source }, lane.Splat)
+
+end
+
+
+
+
+
+local function resolveRef ( node , state )
+if node == nil then
+return nil
+elseif node . op == "element_ref" then
+return node
+elseif node . op == "local" then
+return state . refBindings [ ( node ) . name ]
+end
+
+return nil
+end
+
+
+local expression
+
+local numericVector
+local conditionMask
+local inlineHelper
+
+
+numericVector = function ( node , want , state )
+local vector = state . shape . vectorFor [ want ]
+if rewrite . varying ( node , state ) then
+local value = expression ( node , state )
+if value . type ~= vector then
+state . reject ( "a varying " .. tostring ( node . type ) .. " cannot enter " .. tostring ( vector ) .. " SIMD" )
+end
+
+return value
+end
+
+return rewrite . splat ( node , want , state )
+end
+
+
+conditionMask = function ( node , state )
+if rewrite . varying ( node , state ) then
+local value = expression ( node , state )
+if value . type ~= state . shape . mask then
+state . reject ( "a varying condition did not produce a mask" )
+end
+
+return value
+end
+
+return setmetatable({ op =  "vbool_splat" ,  args =  { node } ,  type =  state . shape . mask ,  source =  node . source }, lane.BoolSplat)
+end
+
+
+
+
+
+
+
+
+inlineHelper = function ( node , state )
+local helper = state . helpers [ node . helper ]
+if helper == nil then
+state . reject ( "a lane-parallel call has no visible helper" )
+
+return { }
+end
+if # node . args ~= # helper . params then
+state . reject ( "a lane-parallel helper call has the wrong argument count" )
+end
+local bound , saved = { } , { }
+for position , parameter in ipairs ( helper . params ) do
+bound [ parameter . name ] = numericVector ( node . args [ position ] , parameter . type , state )
+end
+for name , value in pairs ( bound ) do
+saved [ name ] = state . helperBindings [ name ]
+state . helperBindings [ name ] = value
+end
+local values = { }
+for position , value in ipairs ( helper . values ) do
+values [ position ] = expression ( value , state )
+end
+for name in pairs ( bound ) do
+state . helperBindings [ name ] = saved [ name ]
+end
+
+return values
+end
+
+
+expression = function ( node , state )
+if not rewrite . varying ( node , state ) then
+return node
+end
+local shape = state . shape
+local mask = shape . mask
+local operation = node . op
+
+if operation == "local" then
+local name = node
+local vector = shape . vectorFor [ rewrite . asElement ( node . type ) or "bool" ]
+if vector == nil then
+state . reject ( "a varying local of a type no lane carries" )
+end
+
+return setmetatable({ op =
+"local" ,  name =
+name . name ,  cName =
+name . cName or "" ,  type =
+vector ,  source =
+node . source }, lane.Local)
+
+elseif operation == "field_load" then
+local field = node
+local object = resolveRef ( field . object , state )
+if object == nil or object . index ~= state . index then
+state . reject ( "a lane-parallel field load reads consecutive elements only" )
+end
+
+
+
+local element = rewrite . asElement ( node . type )
+local vector = element ~= nil and shape . vectorFor [ element ] or nil
+if vector == nil then
+state . reject ( "a " .. tostring ( node . type ) .. " field cannot enter " .. shape . name )
+end
+
+return setmetatable({ op =
+"vfield_load" ,  span =
+object . span ,  layout =
+object . layout ,  field =
+field . field ,  lanes =
+shape . lanes ,  scalarType =
+element ,  type =
+vector ,  source =
+node . source }, lane.FieldLoad)
+
+elseif operation == "widen_f32_f64" or operation == "int_to_f64" then
+
+
+
+return expression ( ( node ) . value , state )
+elseif operation == "numeric_cast" or operation == "narrow_f64_f32" then
+
+
+return expression ( ( node ) . value , state )
+elseif operation == "helper_param" then
+local bound = state . helperBindings [ ( node ) . name ]
+if bound == nil then
+state . reject ( "a helper parameter escaped its call" )
+end
+
+return bound
+elseif operation == "helper_call" then
+local inlined = inlineHelper ( node , state )
+if # inlined ~= 1 then
+state . reject ( "a multiple-result helper is not one value" )
+end
+
+return inlined [ 1 ]
+elseif operation == "and" or operation == "or" then
+
+
+
+
+local binary = node
+
+return setmetatable({ op =
+"vshort" ,  verb =
+operation == "and" and "and" or "or" ,  args =
+{ conditionMask ( binary . left , state ) , conditionMask ( binary . right , state ) } ,  effect =
+"pure_total" ,  type =
+mask ,  source =
+node . source }, lane.ShortCircuit)
+
+elseif operation == "not" then
+return setmetatable({ op =
+"vmask" ,  verb =
+"not" ,  args =
+{ expression ( ( node ) . value , state ) } ,  type =
+mask ,  source =
+node . source }, lane.MaskOp)
+
+end
+
+return rewrite . arithmetic ( node , state )
+end
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function rewrite . fixedWidth (
+node ,
+verb ,
+element ,
+state
+)
+local shape = state . shape
+local binary = node
+local exact = rewrite . carriesExactly ( state , element )
+local narrow = ( shape . rounding or { } ) [ element ]
+if not exact and narrow == nil then
+state . reject (
+"an explicit " .. element .. " operation needs " .. element .. " lanes, and " .. shape . name .. " has none"
+)
+end
+
+
+
+
+
+local wide = shape . vectorFor [ element ]
+local computed = setmetatable({ op =
+"vbinary" ,  verb =
+verb ,  element =
+exact and element or "f64" ,  args =
+{ numericVector ( binary . left , element , state ) , numericVector ( binary . right , element , state ) , } ,  type =
+wide ,  source =
+node . source }, lane.Binary)
+
+if exact then
+return computed
+end
+state . rounded = true
+
+return setmetatable({ op =
+"vround" ,  element =
+element ,  narrow =
+narrow ,  args =
+{ computed } ,  type =
+wide ,  source =
+node . source }, lane.Round)
+
+end
+
+function rewrite . arithmetic ( node , state )
+local shape = state . shape
+local operation = node . op
+local binary = node
+
+local fixed = rewrite . FIXED [ operation ]
+if fixed ~= nil then
+return rewrite . fixedWidth ( node , fixed . verb , fixed . element , state )
+end
+
+local corrected = rewrite . CORRECTED [ operation ]
+if corrected ~= nil then
+if not rewrite . carriesExactly ( state , "f32" ) then
+state . reject ( "an explicit f32 operation needs f32 lanes, and " .. shape . name .. " has none" )
+end
+local args = { }
+if corrected . arity == 3 then
+for position , argument in ipairs ( ( node ) . args or { } ) do
+args [ position ] = numericVector ( argument , "f32" , state )
+end
+else
+args [ 1 ] = numericVector ( binary . left , "f32" , state )
+args [ 2 ] = numericVector ( binary . right , "f32" , state )
+end
+
+return setmetatable({ op =
+"vcorrected" ,  helper =
+corrected . helper ,  args =
+args ,  element =
+"f32" ,  type =
+shape . vectorFor [ "f32" ] ,  source =
+node . source }, lane.Corrected)
+
+end
+
+local bitwise = rewrite . BITWISE [ operation ]
+if bitwise ~= nil then
+return rewrite . bitwise ( node , bitwise , state )
+end
+
+if operation == "math" then
+local args = { }
+for position , argument in ipairs ( ( node ) . args ) do
+args [ position ] = numericVector ( argument , "f64" , state )
+end
+
+return setmetatable({ op =
+"vmath" ,  intrinsic =
+( node ) . intrinsic ,  args =
+args ,  type =
+shape . vectorFor [ "f64" ] ,  source =
+node . source }, lane.Math)
+
+elseif operation == "neg" then
+local element = rewrite . asElement ( node . type ) or "f64"
+
+return setmetatable({ op =
+"vunary" ,  verb =
+"neg" ,  element =
+element ,  args =
+{ numericVector ( ( node ) . value , element , state ) } ,  type =
+shape . vectorFor [ element ] ,  source =
+node . source }, lane.Unary)
+
+elseif operation == "f32_sqrt" then
+return setmetatable({ op =
+"vunary" ,  verb =
+"sqrt" ,  element =
+"f32" ,  args =
+{ numericVector ( ( node ) . value , "f32" , state ) } ,  type =
+shape . vectorFor [ "f32" ] ,  source =
+node . source }, lane.Unary)
+
+end
+
+local verb = rewrite . ARITHMETIC [ operation ]
+if verb ~= nil then
+
+
+local element = rewrite . asElement ( node . type ) or "f64"
+
+return setmetatable({ op =
+"vbinary" ,  verb =
+verb ,  element =
+element ,  args =
+{ numericVector ( binary . left , element , state ) , numericVector ( binary . right , element , state ) , } ,  type =
+shape . vectorFor [ element ] ,  source =
+node . source }, lane.Binary)
+
+end
+
+local comparison = rewrite . COMPARISON [ operation ]
+if comparison ~= nil then
+
+
+local element = rewrite . comparisonElement ( binary . left , binary . right )
+
+return setmetatable({ op =
+"vbinary" ,  verb =
+comparison ,  element =
+element ,  args =
+{ numericVector ( binary . left , element , state ) , numericVector ( binary . right , element , state ) , } ,  type =
+shape . mask ,  source =
+node . source }, lane.Binary)
+
+end
+
+state . reject ( "operation " .. tostring ( operation ) .. " has no lane-parallel form" )
+
+return node
+end
+
+
+
+
+
+
+function rewrite . bitwise (
+node ,
+verb ,
+state
+)
+local shape = state . shape
+local bits = shape . bits
+local binary = node
+
+local function asBits ( operand )
+local want = operand . type == "f64" and "f64" or "i32"
+local vector = numericVector ( operand , want , state )
+if vector . type == bits then
+return vector
+end
+
+return setmetatable({ op =  "vbits" ,  direction =  "to" ,  args =  { vector } ,  type =  bits ,  source =  node . source }, lane.BitConvert)
+end
+
+local args = { asBits ( binary . left ) }
+if binary . right ~= nil then
+args [ 2 ] = asBits ( binary . right )
+end
+local computed = setmetatable({ op =  "vbitwise" ,  verb =  verb ,  args =  args ,  type =  bits ,  source =  node . source }, lane.Bitwise)
+local carrier = shape . vectorFor [ "i32" ]
+if carrier == bits then
+return computed
+end
+
+return setmetatable({ op =
+"vbits" ,  direction =
+"from" ,  args =
+{ computed } ,  type =
+carrier ,  source =
+node . source }, lane.BitConvert)
+
+end
+
+
+
+
+
+
+
+
+
+
+function rewrite . expression ( node , state )
+return expression ( node , state )
+end
+
+
+rewrite.Binding = {} rewrite.Binding.__index = rewrite.Binding
+
+
+
+
+
+
+
+
+
+
+
+
+
+rewrite.LoopContext = {} rewrite.LoopContext.__index = rewrite.LoopContext
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function rewrite . maskLocal ( binding , source , state )
+return setmetatable({ op =
+"local" ,  name =
+binding . name ,  cName =
+binding . cName ,  type =
+state . shape . mask ,  source =
+source }, lane.Local)
+
+end
+
+
+function rewrite . maskAnd ( left , right , source , state )
+if left == nil then
+return right
+end
+
+return setmetatable({ op =
+"vmask" ,  verb =
+"and" ,  args =
+{ left , right } ,  type =
+state . shape . mask ,  source =
+source }, lane.MaskOp)
+
+end
+
+
+function rewrite . maskNot ( value , source , state )
+return setmetatable({ op =  "vmask" ,  verb =  "not" ,  args =  { value } ,  type =  state . shape . mask ,  source =  source }, lane.MaskOp)
+end
+
+
+
+
+
+
+
+function rewrite . activeMask (
+mask ,
+loopContext ,
+source ,
+state
+)
+if loopContext == nil then
+return mask
+end
+local context = loopContext
+local executing = rewrite . maskLocal ( context . executing , source , state )
+if mask == nil then
+return executing
+end
+local given = mask
+if given . op == "local" and ( given ) . name == context . executing . name then
+return given
+end
+
+return rewrite . maskAnd ( given , executing , source , state )
+end
+
+
+
+
+
+
+
+
+rewrite.BlockState = {} rewrite.BlockState.__index = rewrite.BlockState
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function rewrite . internalMask (
+label ,
+source ,
+block ,
+state
+)
+block . serial = block . serial + 1
+local serial = tostring ( block . serial )
+
+return setmetatable({ kind =
+"local" ,  name =
+"$" .. label .. serial ,  cName =
+"lm" .. serial .. "_" .. label ,  type =
+state . shape . mask ,  source =
+source }, rewrite.Binding)
+
+end
+
+
+
+
+
+
+
+
+
+
+
+function rewrite . maySpeculate ( targetName , mask , loopContext )
+if loopContext == nil or mask == nil then
+return false
+end
+local context = loopContext
+local given = mask
+if given . op ~= "local" then
+return false
+end
+
+return (
+given
+) . name == context . executing . name and context . speculate and context . observable [ targetName ] ~= true
+end
+
+
+local function exprReads ( node , reads )
+if node == nil then
+return
+end
+if node . op == "local" then
+reads [ ( node ) . name ] = true
+end
+local unary = node
+exprReads ( unary . value , reads )
+local binary = node
+exprReads ( binary . left , reads )
+exprReads ( binary . right , reads )
+for _ , argument in ipairs ( ( node ) . args or { } ) do
+exprReads ( argument , reads )
+end
+exprReads ( ( node ) . object , reads )
+end
+
+
+local statementReads
+
+statementReads = function ( statement , reads )
+local operation = statement . op
+if operation == "let" then
+exprReads ( statement . value , reads )
+elseif operation == "assign" then
+for _ , assignment in ipairs ( statement . values ) do
+exprReads ( assignment . value , reads )
+exprReads ( assignment . target . object , reads )
+end
+elseif operation == "store" then
+exprReads ( statement . value , reads )
+elseif operation == "if" then
+for _ , clause in ipairs ( statement . clauses ) do
+exprReads ( clause . condition , reads )
+for _ , inner in ipairs ( clause . body ) do
+statementReads ( inner , reads )
+end
+end
+for _ , inner in ipairs ( statement . elseBody or { } ) do
+statementReads ( inner , reads )
+end
+elseif operation == "while" then
+exprReads ( statement . condition , reads )
+for _ , inner in ipairs ( statement . body ) do
+statementReads ( inner , reads )
+end
+elseif operation == "fornum" then
+exprReads ( statement . from , reads )
+exprReads ( statement . to , reads )
+for _ , inner in ipairs ( statement . body ) do
+statementReads ( inner , reads )
+end
+elseif operation == "block" then
+for _ , inner in ipairs ( statement . body ) do
+statementReads ( inner , reads )
+end
+end
+end
+
+
+
+
+
+
+
+
+
+
+function rewrite . readsAfter ( statements , following )
+local suffix = { }
+for name in pairs ( following or { } ) do
+suffix [ name ] = true
+end
+local perPosition = { }
+for position = # statements , 1 , - 1 do
+local snapshot = { }
+for name in pairs ( suffix ) do
+snapshot [ name ] = true
+end
+perPosition [ position ] = snapshot
+statementReads ( statements [ position ] , suffix )
+end
+
+return perPosition
+end
+
+
+
+
+
+
+
+
+
+
+
+function rewrite . containsContinue ( statements )
+for _ , statement in ipairs ( statements ) do
+if statement . op == "continue" then
+return true
+elseif statement . op == "if" then
+for _ , clause in ipairs ( statement . clauses ) do
+if rewrite . containsContinue ( clause . body ) then
+return true
+end
+end
+if statement . elseBody ~= nil and rewrite . containsContinue ( statement . elseBody ) then
+return true
+end
+elseif statement . body ~= nil and rewrite . containsContinue ( statement . body ) then
+return true
+end
+end
+
+return false
+end
+
+
+
+
+
+
+
+
+
+
+
+
+
+rewrite.Block = {} rewrite.Block.__index = rewrite.Block
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function rewrite . let ( statement , state )
+local varies = state . varyingLocals [ statement . name ] == true or rewrite . varying ( statement . value , state )
+if not varies then
+return setmetatable({ op =
+"let" ,  name =
+statement . name ,  cName =
+statement . cName ,  value =
+statement . value ,  type =
+statement . type ,  source =
+statement . source }, lane.Let)
+
+end
+local value = rewrite . varying (
+statement . value ,
+state
+) and rewrite . expression (
+statement . value ,
+state
+) or rewrite . splat ( statement . value , rewrite . asElement ( statement . value . type ) or "f64" , state )
+
+return setmetatable({ op =
+"let" ,  name =
+statement . name ,  cName =
+statement . cName ,  value =
+value ,  type =
+value . type ,  source =
+statement . source }, lane.Let)
+
+end
+
+
+
+
+
+
+function rewrite . assignedValue (
+value ,
+target ,
+assignmentMask ,
+source ,
+state
+)
+if assignmentMask == nil then
+return value
+end
+local previous
+if target . kind == "local" then
+local localTarget = target
+previous = setmetatable({ op =
+"local" ,  name =
+localTarget . name ,  cName =
+localTarget . cName ,  type =
+value . type ,  source =
+source }, lane.Local)
+
+else
+local fieldTarget = target
+previous = setmetatable({ op =
+"vfield_load" ,  span =
+fieldTarget . span ,  layout =
+fieldTarget . layout ,  field =
+fieldTarget . field ,  lanes =
+state . shape . lanes ,  scalarType =
+fieldTarget . scalarType ,  type =
+value . type ,  source =
+source }, lane.FieldLoad)
+
+end
+
+return setmetatable({ op =
+"vselect" ,  args =
+{ assignmentMask , value , previous } ,  type =
+value . type ,  source =
+source }, lane.Select)
+
+end
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function rewrite . branchMasks (
+clauses ,
+reaching ,
+block ,
+state
+)
+local arms = { }
+local remaining = reaching
+for position , clause in ipairs ( clauses ) do
+local condition = conditionMask ( clause . condition , state )
+local entry = rewrite . maskAnd ( remaining , condition , clause . source , state )
+local binding = rewrite . internalMask ( "if" , clause . source , block , state )
+arms [ position ] = { binding = binding , entry = entry , clause = clause }
+local captured = rewrite . maskLocal ( binding , clause . source , state )
+remaining = rewrite . maskAnd ( remaining , rewrite . maskNot ( captured , clause . source , state ) , clause . source , state )
+end
+
+return arms , remaining
+end
+
+
+
+
+
+
+
+
+
+
+
+function rewrite . loopContext (
+statement ,
+observable ,
+block ,
+state
+)
+return setmetatable({ live =
+rewrite . internalMask ( "live" , statement . source , block , state ) ,  executing =
+rewrite . internalMask ( "exec" , statement . source , block , state ) ,  observable =
+observable ,  speculate =
+not rewrite . containsContinue ( statement . body ) }, rewrite.LoopContext)
+
+end
+
+
+
+
+
+
+function rewrite . exit ( statement , mask , loopContext )
+if statement . op == "break" then
+return setmetatable({ op =
+"vbreak" ,  mask =
+mask ,  live =
+loopContext . live ,  executing =
+loopContext . executing ,  source =
+statement . source }, lane.Break)
+
+end
+
+return setmetatable({ op =
+"vcontinue" ,  mask =
+mask ,  live =
+loopContext . live ,  executing =
+loopContext . executing ,  source =
+statement . source }, lane.Continue)
+
+end
+
+
+
+
+
+
+
+
+
+
+function rewrite . markVarying ( statements , state )
+
+
+
+
+
+
+local function divergentExit ( body , controlled )
+for _ , statement in ipairs ( body ) do
+local op = statement . op
+if ( op == "break" or op == "continue" ) and controlled then
+return true
+elseif op == "if" then
+local branchControlled = controlled
+for _ , clause in ipairs ( statement . clauses ) do
+branchControlled = branchControlled or rewrite . varying ( clause . condition , state )
+if divergentExit ( clause . body , branchControlled ) then
+return true
+end
+end
+if statement . elseBody ~= nil and divergentExit ( statement . elseBody , branchControlled ) then
+return true
+end
+elseif op == "block" and divergentExit ( statement . body , controlled ) then
+return true
+end
+end
+
+return false
+end
+
+
+local function mark ( body , controlled )
+for _ , statement in ipairs ( body ) do
+local op = statement . op
+if op == "let" then
+if controlled or rewrite . varying ( statement . value , state ) then
+state . varyingLocals [ statement . name ] = true
+end
+elseif op == "multi_let" then
+
+
+
+
+if controlled or rewrite . varying ( statement . call , state ) then
+for _ , bound in ipairs ( statement . bindings ) do
+state . varyingLocals [ bound . name ] = true
+end
+end
+elseif op == "assign" then
+for _ , entry in ipairs ( statement . values ) do
+if entry . target . kind == "local" and ( controlled or rewrite . varying ( entry . value , state ) ) then
+state . varyingLocals [ entry . target . name ] = true
+end
+end
+elseif op == "if" then
+local branchControlled = controlled
+for _ , clause in ipairs ( statement . clauses ) do
+branchControlled = branchControlled or rewrite . varying ( clause . condition , state )
+mark ( clause . body , branchControlled )
+end
+if statement . elseBody ~= nil then
+mark ( statement . elseBody , branchControlled )
+end
+elseif op == "while" then
+local diverges = rewrite . varying ( statement . condition , state ) or divergentExit ( statement . body , false )
+mark ( statement . body , controlled or diverges )
+elseif op == "block" then
+mark ( statement . body , controlled )
+elseif op == "fornum" then
+local bounds = rewrite . varying ( statement . from , state ) or rewrite . varying ( statement . to , state )
+mark ( statement . body , controlled or bounds )
+end
+end
+end
+
+
+local function counted ( )
+local total = 0
+for _ in pairs ( state . varyingLocals ) do
+total = total + 1
+end
+
+return total
+end
+
+local before = - 1
+while counted ( ) ~= before do
+before = counted ( )
+mark ( statements , false )
+end
+end
+
+
+function rewrite . boolMask ( node , state )
+return setmetatable({ op =  "vbool_splat" ,  args =  { node } ,  type =  state . shape . mask ,  source =  node . source }, lane.BoolSplat)
+end
+
+
+
+
+
+
+
+function rewrite . numericVector ( node , want , state )
+local scalarType = want or node . type
+local element = rewrite . asElement ( scalarType ) or "f64"
+if not rewrite . varying ( node , state ) then
+return rewrite . splat ( node , element , state )
+end
+
+local value = rewrite . expression ( node , state )
+if value . type ~= rewrite . vectorFor ( state , element ) then
+state . reject (
+"a varying " .. tostring (
+node . type
+) .. " cannot enter " .. tostring ( rewrite . vectorFor ( state , element ) ) .. " SIMD"
+)
+end
+
+return value
+end
+
+
+function rewrite . conditionMask ( node , state )
+if not rewrite . varying ( node , state ) then
+return rewrite . boolMask ( node , state )
+end
+
+
+
+local value = rewrite . expression ( node , state )
+if value . type ~= state . shape . mask then
+state . reject ( "a varying condition did not produce a mask" )
+end
+
+return value
+end
+
+
+
+
+
+
+
+function rewrite . resolveRef ( node , state )
+if node == nil then
+return nil
+end
+if node . op == "element_ref" then
+return node
+end
+if node . op == "local" then
+return state . refBindings [ ( node ) . name ]
+end
+
+return nil
+end
+
+
+
+
+
+
+
+
+
+function rewrite . inlineHelper ( node , state )
+local helper = state . helpers [ node . helper ]
+if helper == nil then
+state . reject ( "a lane-parallel call has no visible helper" )
+end
+if # node . args ~= # helper . params then
+state . reject ( "a lane-parallel helper call has the wrong argument count" )
+end
+
+local bound = { }
+local saved = { }
+for position , param in ipairs ( helper . params ) do
+bound [ param . name ] = rewrite . numericVector ( node . args [ position ] , param . type , state )
+end
+for name , value in pairs ( bound ) do
+saved [ name ] = state . helperBindings [ name ]
+state . helperBindings [ name ] = value
+end
+
+local values = { }
+for position , value in ipairs ( helper . values ) do
+values [ position ] = rewrite . expression ( value , state )
+end
+for name in pairs ( bound ) do
+state . helperBindings [ name ] = saved [ name ]
+end
+
+return values
+end
+
+
+
+
+
+
+local function multiLet ( statement , state )
+local varies = rewrite . varying ( statement . call , state )
+local values = varies and rewrite . inlineHelper ( statement . call , state ) or nil
+
+local out = { }
+for position , bound in ipairs ( statement . bindings ) do
+
+
+
+
+local value = varies and (
+values
+) [
+position
+] or {
+op = "helper_result" ,
+call = statement . call ,
+index = position ,
+type = bound . type ,
+source = statement . source ,
+}
+out [
+position
+] = {
+op = "let" ,
+name = bound . name ,
+cName = bound . cName ,
+value = value ,
+type = varies and value . type or bound . type ,
+source = statement . source ,
+}
+end
+
+return out
+end
+
+
+local function laneAssignment (
+entry ,
+statement ,
+mask ,
+statementMask ,
+loopContext ,
+state
+)
+local target = entry . target
+local targetVaries = target . kind == "field" or state . varyingLocals [ target . name ] == true
+local varies = rewrite . varying ( entry . value , state )
+local value = varies and rewrite . expression ( entry . value , state ) or entry . value
+if not varies and targetVaries then
+value = rewrite . splat ( entry . value , rewrite . asElement ( entry . value . type ) or "f64" , state )
+end
+
+local assignmentMask = statementMask
+if assignmentMask ~= nil and target . kind == "local" and rewrite . maySpeculate ( target . name , mask , loopContext ) then
+assignmentMask = nil
+end
+
+
+
+local laneTarget
+if target . kind == "field" then
+local object = rewrite . resolveRef ( target . object , state )
+if object == nil or object . index ~= state . index then
+state . reject ( "a lane-parallel field store writes consecutive elements only" )
+end
+laneTarget = setmetatable({ kind =
+"vfield" ,  span =
+( object ) . span ,  layout =
+target . layout ,  field =
+target . field ,  scalarType =
+target . type }, lane.FieldTarget)
+
+else
+laneTarget = setmetatable({ kind =  "local" ,  name =  target . name ,  cName =  target . cName }, lane.LocalTarget)
+end
+
+return {
+target = target . kind == "field" and laneTarget or target ,
+value = rewrite . assignedValue ( value , laneTarget , assignmentMask , statement . source , state ) ,
+}
+end
+
+
+
+
+
+
+
+
+
+
+function rewrite . containsExit ( statements )
+for _ , statement in ipairs ( statements ) do
+local op = statement . op
+if op == "break" or op == "continue" then
+return true
+elseif op == "if" then
+for _ , clause in ipairs ( statement . clauses ) do
+if rewrite . containsExit ( clause . body ) then
+return true
+end
+end
+if statement . elseBody ~= nil and rewrite . containsExit ( statement . elseBody ) then
+return true
+end
+elseif op == "block" and rewrite . containsExit ( statement . body ) then
+return true
+end
+end
+
+return false
+end
+
+
+
+
+
+
+
+function rewrite . block (
+statements ,
+mask ,
+loopContext ,
+following ,
+block ,
+state
+)
+local out = { }
+local readsAfter = rewrite . readsAfter ( statements , following or { } )
+
+
+local function append ( produced )
+for _ , statement in ipairs ( produced ) do
+out [ # out + 1 ] = statement
+end
+end
+
+for position , statement in ipairs ( statements ) do
+local statementMask = rewrite . activeMask ( mask , loopContext , statement . source , state )
+local op = statement . op
+if op == "let" and statement . value . op == "element_ref" and statement . value . index == state . index then
+state . refBindings [ statement . name ] = statement . value
+elseif op == "let" then
+out [ # out + 1 ] = rewrite . let ( statement , state )
+elseif op == "multi_let" then
+append ( multiLet ( statement , state ) )
+elseif op == "assign" then
+local assignments = { }
+for index , entry in ipairs ( statement . values ) do
+assignments [ index ] = laneAssignment ( entry , statement , mask , statementMask , loopContext , state )
+end
+out [ # out + 1 ] = { op = "vassign" , values = assignments , source = statement . source }
+elseif op == "store" then
+state . reject ( "a lane-parallel loop stores through struct fields for now" )
+elseif op == "if" then
+
+
+
+local arms , remaining = rewrite . branchMasks ( statement . clauses , statementMask , block , state )
+for _ , arm in ipairs ( arms ) do
+out [
+# out + 1
+] = {
+op = "let" ,
+name = arm . binding . name ,
+cName = arm . binding . cName ,
+value = arm . entry ,
+type = state . shape . mask ,
+source = arm . clause . source ,
+}
+append (
+rewrite . block (
+arm . clause . body ,
+rewrite . maskLocal ( arm . binding , arm . clause . source , state ) ,
+loopContext ,
+readsAfter [ position ] ,
+block ,
+state
+)
+)
+end
+if statement . elseBody ~= nil then
+append ( rewrite . block ( statement . elseBody , remaining , loopContext , readsAfter [ position ] , block , state ) )
+end
+elseif op == "block" then
+append ( rewrite . block ( statement . body , statementMask , loopContext , readsAfter [ position ] , block , state ) )
+elseif op == "while" then
+
+
+
+
+
+if not rewrite . varying ( statement . condition , state ) and not rewrite . containsExit ( statement . body ) then
+out [
+# out + 1
+] = setmetatable({ op =
+"vwhile_uniform" ,  condition =
+statement . condition ,  body =
+rewrite . block ( statement . body , mask , loopContext , readsAfter [ position ] , block , state ) ,  source =
+statement . source }, lane.UniformWhile)
+
+else
+local context = rewrite . loopContext ( statement , readsAfter [ position ] or { } , block , state )
+local condition = rewrite . conditionMask ( statement . condition , state )
+out [
+# out + 1
+] = setmetatable({ op =
+"vwhile" ,  live =
+context . live ,  executing =
+context . executing ,  initial =
+rewrite . maskAnd ( statementMask , condition , statement . source , state ) ,  condition =
+condition ,  body =
+rewrite . block (
+statement . body ,
+rewrite . maskLocal ( context . executing , statement . source , state ) ,
+context ,
+nil ,
+block ,
+state
+) ,  source =
+statement . source }, lane.While)
+
+end
+elseif op == "fornum" then
+state . reject ( "a nested numeric loop is not lane-controlled yet" )
+elseif op == "break" or op == "continue" then
+if loopContext == nil then
+state . reject ( tostring ( op ) .. " applies to the outer map loop and is not admitted" )
+end
+out [ # out + 1 ] = rewrite . exit ( statement , statementMask , loopContext )
+else
+state . reject ( "statement " .. tostring ( op ) .. " has no lane-parallel form" )
+end
+end
+
+return out
+end
+
+
+
+
+
+
+
+function rewrite . loop ( program , shape , reject )
+local helpers = { }
+for _ , helper in ipairs ( program . helpers or { } ) do
+helpers [ helper . name ] = helper
+end
+
+local state = setmetatable({ shape =
+shape ,  index =
+program . loop . index ,  varyingLocals =
+{ } ,  refBindings =
+{ } ,  helperBindings =
+{ } ,  helpers =
+helpers ,  reject =
+reject }, rewrite.State)
+
+rewrite . markVarying ( program . loop . statements , state )
+
+local statements = rewrite . block ( program . loop . statements , nil , nil , nil , setmetatable({ serial =  0 }, rewrite.BlockState) , state )
+
+return setmetatable({ lanes =
+shape . lanes ,  shape =
+shape . name ,  statements =
+statements ,  rounded =
+state . rounded == true }, scalarIR.LaneBody)
+
+end
+
+
+rewrite.Attempt = {} rewrite.Attempt.__index = rewrite.Attempt
+
+
+
+
+
+
+
+
+
+local REFUSED = { }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function rewrite . select ( program )
+local attempts = { }
+for position = # lane . SHAPES , 1 , - 1 do
+local shape = lane . SHAPES [ position ]
+local refusals = { }
+local lowered = nil
+local ok , problem = pcall ( function ( )
+lowered = rewrite . loop ( program , shape , function ( why )
+refusals [ # refusals + 1 ] = why
+error ( REFUSED , 0 )
+end )
+end )
+if ok then
+program . lanes = lowered
+
+return attempts
+end
+if problem ~= REFUSED then
+error ( problem , 0 )
+end
+attempts [ # attempts + 1 ] = setmetatable({ shape =  shape . name ,  refusals =  refusals }, rewrite.Attempt)
+end
+
+return attempts
+end
+
+return rewrite
+
+end
+package.preload["nupp.compiler.aot.scalar"] = function(...)
+_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+local scalarIR = { }
+
+
+
+
+
+scalarIR . VERSION = 3
+
+
+
+
+
+
+function scalarIR . privateSymbol ( name )
+local snake = name : gsub ( "(%u)(%u%l)" , "%1_%2" ) : gsub ( "(%l)(%u)" , "%1_%2" )
+
+return "ks_" .. snake : gsub ( "[^%w_]" , "_" ) : lower ( )
+end
+
+
+
+function scalarIR . cIdentifier ( prefix , name )
+return prefix .. "_" .. name : gsub ( "[^%w_]" , "_" )
+end
+
+
+scalarIR.Source = {} scalarIR.Source.__index = scalarIR.Source
+
+
+
+
+
+
+
+
+
+
+
+
+
+scalarIR.Constant = {} scalarIR.Constant.__index = scalarIR.Constant
+
+
+
+
+
+
+
+
+
+
+
+scalarIR.IntConstant = {} scalarIR.IntConstant.__index = scalarIR.IntConstant
+
+
+
+
+
+
+
+scalarIR.Bool = {} scalarIR.Bool.__index = scalarIR.Bool
+
+
+
+
+
+
+
+
+
+
+scalarIR.Name = {} scalarIR.Name.__index = scalarIR.Name
+
+
+
+
+
+
+
+
+
+
+
+
+
+scalarIR.Load = {} scalarIR.Load.__index = scalarIR.Load
+
+
+
+
+
+
+
+
+
+
+
+
+scalarIR.ElementRef = {} scalarIR.ElementRef.__index = scalarIR.ElementRef
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+scalarIR.FieldLoad = {} scalarIR.FieldLoad.__index = scalarIR.FieldLoad
+
+
+
+
+
+
+
+
+
+
+
+
+
+scalarIR.Binary = {} scalarIR.Binary.__index = scalarIR.Binary
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+scalarIR.Unary = {} scalarIR.Unary.__index = scalarIR.Unary
+
+
+
+
+
+
+
+scalarIR.Math = {} scalarIR.Math.__index = scalarIR.Math
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+scalarIR.Fixed = {} scalarIR.Fixed.__index = scalarIR.Fixed
+
+
+
+
+
+
+
+
+scalarIR.FixedUnary = {} scalarIR.FixedUnary.__index = scalarIR.FixedUnary
+
+
+
+
+
+
+
+scalarIR.Corrected = {} scalarIR.Corrected.__index = scalarIR.Corrected
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+scalarIR.Convert = {} scalarIR.Convert.__index = scalarIR.Convert
+
+
+
+
+
+
+
+scalarIR.HelperCall = {} scalarIR.HelperCall.__index = scalarIR.HelperCall
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+scalarIR.Target = {} scalarIR.Target.__index = scalarIR.Target
+
+
+
+
+
+
+
+
+
+
+scalarIR.Assignment = {} scalarIR.Assignment.__index = scalarIR.Assignment
+
+
+
+
+
+scalarIR.Let = {} scalarIR.Let.__index = scalarIR.Let
+
+
+
+
+
+
+
+
+
+
+
+
+scalarIR.Binding = {} scalarIR.Binding.__index = scalarIR.Binding
+
+
+
+
+
+
+
+
+
+
+
+
+
+scalarIR.MultiLet = {} scalarIR.MultiLet.__index = scalarIR.MultiLet
+
+
+
+
+
+
+
+scalarIR.Assign = {} scalarIR.Assign.__index = scalarIR.Assign
+
+
+
+
+
+
+scalarIR.Store = {} scalarIR.Store.__index = scalarIR.Store
+
+
+
+
+
+
+
+
+scalarIR.Clause = {} scalarIR.Clause.__index = scalarIR.Clause
+
+
+
+
+
+scalarIR.If = {} scalarIR.If.__index = scalarIR.If
+
+
+
+
+
+
+scalarIR.While = {} scalarIR.While.__index = scalarIR.While
+
+
+
+
+
+
+scalarIR.Fornum = {} scalarIR.Fornum.__index = scalarIR.Fornum
+
+
+
+
+
+
+
+
+scalarIR.Block = {} scalarIR.Block.__index = scalarIR.Block
+
+
+
+
+
+
+
+
+
+scalarIR.Break = {} scalarIR.Break.__index = scalarIR.Break
+
+
+
+
+scalarIR.Continue = {} scalarIR.Continue.__index = scalarIR.Continue
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+scalarIR.Field = {} scalarIR.Field.__index = scalarIR.Field
+
+
+
+
+
+
+
+
+
+scalarIR.Layout = {} scalarIR.Layout.__index = scalarIR.Layout
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+scalarIR.RangeGuard = {} scalarIR.RangeGuard.__index = scalarIR.RangeGuard
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+scalarIR.Param = {} scalarIR.Param.__index = scalarIR.Param
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+scalarIR.Region = {} scalarIR.Region.__index = scalarIR.Region
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+scalarIR.AliasFact = {} scalarIR.AliasFact.__index = scalarIR.AliasFact
+
+
+
+
+
+
+
+scalarIR.Guard = {} scalarIR.Guard.__index = scalarIR.Guard
+
+
+
+
+
+
+
+scalarIR.Helper = {} scalarIR.Helper.__index = scalarIR.Helper
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+scalarIR.Loop = {} scalarIR.Loop.__index = scalarIR.Loop
+
+
+
+
+
+
+
+
+
+
+
+
+scalarIR.LaneBody = {} scalarIR.LaneBody.__index = scalarIR.LaneBody
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+scalarIR.Program = {} scalarIR.Program.__index = scalarIR.Program
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+return scalarIR
+
+end
+package.preload["nupp.compiler.aot.text"] = function(...)
+_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+local lane = require ( "nupp.compiler.aot.lane" )
+local scalarIR = require ( "nupp.compiler.aot.scalar" )
+
+local text = { }
+
+
+
+
+
+
+text.Operands = {} text.Operands.__index = text.Operands
+
+
+
+
+
+
+
+
+
+
+
+
+
+text.Pair = {} text.Pair.__index = text.Pair
+
+
+
+
+
+
+
+
+
+
+text . LIST_OPERANDS = {
+[ "vsplat" ] = true ,
+[ "vbool_splat" ] = true ,
+[ "vselect" ] = true ,
+[ "vmask" ] = true ,
+[ "vshort" ] = true ,
+[ "vbinary" ] = true ,
+[ "vunary" ] = true ,
+[ "vbitwise" ] = true ,
+[ "vbits" ] = true ,
+[ "vcorrected" ] = true ,
+[ "vround" ] = true ,
+[ "f32_fma" ] = true ,
+}
+
+
+text . ONE_OPERAND = {
+[ "widen_f32_f64" ] = true ,
+[ "narrow_f64_f32" ] = true ,
+[ "int_to_f64" ] = true ,
+[ "numeric_cast" ] = true ,
+[ "neg" ] = true ,
+[ "not" ] = true ,
+[ "bnot" ] = true ,
+[ "f32_sqrt" ] = true ,
+}
+
+
+
+
+
+local function at ( source )
+local site = source or setmetatable({ line =  1 ,  column =  1 }, scalarIR.Source)
+
+return ( "@%d:%d" ) : format ( site . line , site . column )
+end
+
+
+function text . displayOp ( node )
+local op = node . op
+if op == "vmask" then
+return "vm" .. tostring ( node . verb )
+elseif op == "vshort" then
+return "vshort_" .. tostring ( node . verb )
+elseif op == "vbits" then
+return node . direction == "to" and "vtobits" or "vfrombits"
+elseif op == "vbinary" or op == "vunary" then
+return "v" .. tostring ( node . verb )
+elseif op == "vbitwise" then
+return "vbit." .. tostring ( node . verb )
+elseif op == "vround" then
+return "vround." .. tostring ( node . element )
+end
+
+return op
+end
+
+
+function text . expression ( node )
+local op = node . op
+if op == "load" then
+return "load:" .. node . type .. " " .. node . span .. "[" .. node . index .. "]"
+elseif op == "element_ref" then
+return "element_ref:" .. node . layout .. " " .. node . span .. "[" .. node . index .. "]"
+elseif op == "field_load" then
+return "field:" .. node . type .. " " .. text . expression ( node . object ) .. "." .. node . field
+elseif op == "vfield_load" then
+return "vfield:" .. node . type .. " " .. node . span .. "[i..i+" .. tostring ( node . lanes - 1 ) .. "]." .. node . field
+elseif op == "uniform" or op == "local" or op == "helper_param" then
+return op .. ":" .. node . type .. " " .. ( node ) . name
+elseif op == "constant_i32" then
+return "constant:i32 " .. node . value
+elseif op == "constant" then
+return "constant:f64 " .. node . value
+elseif op == "bool" then
+return "bool " .. tostring ( node . value )
+elseif text . ONE_OPERAND [ tostring ( op ) ] == true then
+return op .. "(" .. text . expression ( ( node ) . value ) .. ")"
+end
+
+
+local function operands ( args )
+local rendered = { }
+for position , argument in ipairs ( args ) do
+rendered [ position ] = text . expression ( argument )
+end
+
+return table . concat ( rendered , ", " )
+end
+
+if op == "math" then
+return "math." .. node . intrinsic .. "(" .. operands ( node . args ) .. ")"
+elseif op == "vmath" then
+return "vmath." .. node . intrinsic .. ":" .. node . type .. "(" .. operands ( node . args ) .. ")"
+elseif op == "helper_call" then
+return "call " .. node . helper .. "(" .. operands ( node . args ) .. ")"
+elseif text . LIST_OPERANDS [ tostring ( op ) ] == true then
+local listed = node
+
+return text . displayOp ( listed ) .. ":" .. tostring ( listed . type ) .. "(" .. operands ( listed . args ) .. ")"
+end
+
+local pair = node
+
+return op .. "(" .. text . expression ( pair . left ) .. ", " .. text . expression ( pair . right ) .. ")"
+end
+
+
+local function target ( assignment , lanes )
+if assignment . target . kind == "local" then
+return assignment . target . name
+elseif assignment . target . kind == "vfield" then
+return assignment . target . span .. "[i..i+" .. tostring ( lanes - 1 ) .. "]." .. assignment . target . field
+end
+
+return text . expression ( assignment . target . object ) .. "." .. assignment . target . field
+end
+
+
+
+
+function text . block ( statements , depth , lanes )
+local lines = { }
+local prefix = string . rep ( "  " , depth )
+
+
+local function nested ( body )
+for _ , line in ipairs ( text . block ( body , depth + 1 , lanes ) ) do
+lines [ # lines + 1 ] = line
+end
+end
+
+for _ , statement in ipairs ( statements ) do
+local op = statement . op
+if op == "let" then
+lines [
+# lines + 1
+] = prefix .. "let " .. statement . name .. ":" .. statement . type .. " = " .. text . expression ( statement . value )
+elseif op == "multi_let" then
+local names = { }
+for position , bound in ipairs ( statement . bindings ) do
+names [ position ] = bound . name .. ":" .. bound . type
+end
+lines [ # lines + 1 ] = prefix .. "let " .. table . concat ( names , "," ) .. " = " .. text . expression ( statement . call )
+elseif op == "store" then
+lines [
+# lines + 1
+] = prefix .. "store " .. statement . span .. "[" .. statement . index .. "] = " .. text . expression (
+statement . value
+)
+elseif op == "assign" or op == "vassign" then
+local verb = op == "assign" and "set " or "vset "
+for _ , assignment in ipairs ( statement . values ) do
+lines [
+# lines + 1
+] = prefix .. verb .. target ( assignment , lanes ) .. " = " .. text . expression ( assignment . value )
+end
+elseif op == "vwhile" then
+lines [
+# lines + 1
+] = prefix .. "vwhile any " .. statement . live . name .. " = " .. text . expression ( statement . initial )
+lines [ # lines + 1 ] = prefix .. "  executing " .. statement . executing . name
+nested ( statement . body )
+lines [ # lines + 1 ] = prefix .. "  retest " .. text . expression ( statement . condition )
+lines [ # lines + 1 ] = prefix .. "end"
+elseif op == "vwhile_uniform" then
+lines [ # lines + 1 ] = prefix .. "vwhile all " .. text . expression ( statement . condition )
+nested ( statement . body )
+lines [ # lines + 1 ] = prefix .. "end"
+elseif op == "vbreak" or op == "vcontinue" then
+lines [ # lines + 1 ] = prefix .. op .. " " .. text . expression ( statement . mask )
+elseif op == "if" then
+for position , clause in ipairs ( statement . clauses ) do
+lines [
+# lines + 1
+] = prefix .. ( position == 1 and "if " or "elseif " ) .. text . expression ( clause . condition )
+nested ( clause . body )
+end
+if statement . elseBody ~= nil then
+lines [ # lines + 1 ] = prefix .. "else"
+nested ( statement . elseBody )
+end
+lines [ # lines + 1 ] = prefix .. "end"
+elseif op == "fornum" then
+lines [
+# lines + 1
+] = prefix .. "for " .. statement . binding . name .. " = " .. text . expression (
+statement . from
+) .. " .. " .. text . expression ( statement . to )
+nested ( statement . body )
+lines [ # lines + 1 ] = prefix .. "end"
+elseif op == "while" then
+lines [ # lines + 1 ] = prefix .. "while " .. text . expression ( statement . condition )
+nested ( statement . body )
+lines [ # lines + 1 ] = prefix .. "end"
+elseif op == "block" then
+lines [ # lines + 1 ] = prefix .. "block"
+nested ( statement . body )
+else
+lines [ # lines + 1 ] = prefix .. op
+end
+end
+
+return lines
+end
+
+
+local function preamble ( program )
+local lines
+
+= { "native-c-ir " .. tostring ( scalarIR . VERSION ) , "function " .. program . name , "symbol " .. program . symbol , }
+
+
+
+
+if program . fpContract == true then
+lines [ # lines + 1 ] = "contract fp-contract(fused)"
+end
+
+lines [ # lines + 1 ] = "layouts"
+for _ , layout in ipairs ( program . layouts or { } ) do
+local fields = { }
+for position , field in ipairs ( layout . fields ) do
+fields [ position ] = field . name .. ":" .. field . type
+end
+lines [ # lines + 1 ] = "  " .. layout . name .. "{" .. table . concat ( fields , "," ) .. "}"
+end
+
+lines [ # lines + 1 ] = "params"
+for _ , param in ipairs ( program . params ) do
+if param . region ~= nil then
+lines [
+# lines + 1
+] = (
+"  %s %s:%s region(%s) %s %s"
+) : format (
+param . kind ,
+param . name ,
+param . type ,
+tostring ( param . region ) ,
+tostring ( param . access ) ,
+at ( param . source )
+)
+else
+lines [
+# lines + 1
+] = (
+"  uniform %s:%s source(%s) %s"
+) : format ( param . name , param . type , tostring ( param . sourceType ) , at ( param . source ) )
+end
+end
+
+lines [ # lines + 1 ] = "aliasing"
+for _ , fact in ipairs ( program . aliasFacts ) do
+lines [ # lines + 1 ] = ( "  %s %s %s proof(%s)" ) : format ( fact . relation , fact . left , fact . right , fact . proof )
+end
+
+lines [ # lines + 1 ] = "helpers"
+for _ , helper in ipairs ( program . helpers or { } ) do
+lines [
+# lines + 1
+] = ( "  %s -> %s %s" ) : format ( helper . name , table . concat ( helper . resultTypes , "," ) , at ( helper . source ) )
+end
+
+lines [ # lines + 1 ] = "guards"
+for _ , guard in ipairs ( program . guards ) do
+lines [ # lines + 1 ] = ( "  equal_count %s %s %s" ) : format ( guard . left , guard . right , at ( guard . source ) )
+end
+
+local rangeGuard = program . rangeGuard
+if rangeGuard ~= nil then
+local guard = rangeGuard
+lines [
+# lines + 1
+] = ( "  range %s %s count(%s) %s" ) : format ( guard . first , guard . last , guard . count , at ( guard . source ) )
+end
+
+lines [
+# lines + 1
+] = (
+"loop %s = %s .. %s count(%s) %s"
+) : format (
+program . loop . index ,
+tostring ( program . loop . first ) ,
+tostring ( program . loop . last ) ,
+program . loop . count ,
+at ( program . loop . source )
+)
+
+return lines
+end
+
+
+
+
+
+
+function text . program ( program )
+local lines = preamble ( program )
+local lanes = program . lanes
+local width = lanes ~= nil and ( lanes ) . lanes or 0
+for _ , line in ipairs ( text . block ( program . loop . statements , 1 , width ) ) do
+lines [ # lines + 1 ] = line
+end
+if lanes ~= nil then
+local body = lanes
+lines [ # lines + 1 ] = "simd lanes(" .. tostring ( body . lanes ) .. ")"
+for _ , line in ipairs ( text . block ( body . statements , 1 , body . lanes ) ) do
+lines [ # lines + 1 ] = line
+end
+end
+
+return table . concat ( lines , "\n" ) .. "\n"
+end
+
+return text
+
+end
+package.preload["nupp.compiler.aot.verify"] = function(...)
+_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+local lane = require ( "nupp.compiler.aot.lane" )
+local scalarIR = require ( "nupp.compiler.aot.scalar" )
+
+local verify = { }
+
+
+
+
+
+verify.Scope = {} verify.Scope.__index = verify.Scope
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+verify.Context = {} verify.Context.__index = verify.Context
+
+
+
+
+
+
+
+
+
+
+
+
+local function refuse ( why )
+error ( why , 0 )
+end
+
+
+
+
+local function holds ( condition , why )
+if not condition then
+refuse ( why )
+end
+end
+
+
+local function laneHolds ( condition , why )
+holds ( condition , "invalid lane IR: " .. why )
+end
+
+
+
+verify . UINT32_MAX = 4294967295
+
+
+verify . NUMERIC = { [ "f64" ] = true , [ "f32" ] = true , [ "i32" ] = true , [ "u32" ] = true }
+
+
+
+verify . FIELD_STORAGE = { [ "f32" ] = true , [ "i32" ] = true , [ "u32" ] = true }
+
+
+verify . BITWISE_ARITY = { [ "and" ] = 2 , [ "or" ] = 2 , [ "xor" ] = 2 , [ "shl" ] = 2 , [ "shr" ] = 2 , [ "sar" ] = 2 , [ "not" ] = 1 , }
+
+
+verify . CORRECTED_ARITY = { [ "nupp_f32_min" ] = 2 , [ "nupp_f32_max" ] = 2 , [ "nupp_f32_fma" ] = 3 , }
+
+
+verify . FIXED_BINARY = {
+[ "f32_add" ] = "f32" ,
+[ "f32_sub" ] = "f32" ,
+[ "f32_mul" ] = "f32" ,
+[ "f32_div" ] = "f32" ,
+[ "i32_add" ] = "i32" ,
+[ "i32_sub" ] = "i32" ,
+[ "i32_mul" ] = "i32" ,
+}
+
+
+
+verify . CONVERSIONS = {
+[ "narrow_f64_f32" ] = true ,
+[ "widen_f32_f64" ] = true ,
+[ "int_to_f64" ] = true ,
+[ "numeric_cast" ] = true ,
+}
+
+
+verify . BINARY_OPCODES = {
+[ "add" ] = true ,
+[ "sub" ] = true ,
+[ "mul" ] = true ,
+[ "div" ] = true ,
+[ "mod" ] = true ,
+[ "pow" ] = true ,
+[ "band" ] = true ,
+[ "bor" ] = true ,
+[ "bxor" ] = true ,
+[ "lshift" ] = true ,
+[ "rshift" ] = true ,
+[ "arshift" ] = true ,
+[ "lt" ] = true ,
+[ "le" ] = true ,
+[ "gt" ] = true ,
+[ "ge" ] = true ,
+[ "eq" ] = true ,
+[ "ne" ] = true ,
+[ "and" ] = true ,
+[ "or" ] = true ,
+}
+
+
+verify . FIXED_CORRECTED = {
+[ "f32_min" ] = { element = "f32" , arity = 2 } ,
+[ "f32_max" ] = { element = "f32" , arity = 2 } ,
+[ "f32_fma" ] = { element = "f32" , arity = 3 } ,
+}
+
+
+
+
+
+
+
+verify . MATH = {
+[ "sqrt" ] = true ,
+[ "abs" ] = true ,
+[ "floor" ] = true ,
+[ "ceil" ] = true ,
+[ "min" ] = true ,
+[ "max" ] = true ,
+[ "sin" ] = true ,
+[ "cos" ] = true ,
+[ "tan" ] = true ,
+[ "asin" ] = true ,
+[ "acos" ] = true ,
+[ "atan" ] = true ,
+[ "atan2" ] = true ,
+[ "sinh" ] = true ,
+[ "cosh" ] = true ,
+[ "tanh" ] = true ,
+[ "exp" ] = true ,
+[ "log" ] = true ,
+[ "pow" ] = true ,
+[ "fmod" ] = true ,
+[ "deg" ] = true ,
+[ "rad" ] = true ,
+}
+
+
+
+verify . LANE_OPCODES = {
+[ "local" ] = true ,
+[ "vsplat" ] = true ,
+[ "vbool_splat" ] = true ,
+[ "vfield_load" ] = true ,
+[ "vmask" ] = true ,
+[ "vshort" ] = true ,
+[ "vselect" ] = true ,
+[ "vmath" ] = true ,
+[ "vcorrected" ] = true ,
+[ "vbinary" ] = true ,
+[ "vunary" ] = true ,
+[ "vbitwise" ] = true ,
+[ "vbits" ] = true ,
+[ "vround" ] = true ,
+}
+
+
+
+
+
+local scalarWalk
+
+local laneWalk
+
+
+
+
+
+
+local function bitOperand ( value )
+if value . type == "i32" or value . type == "u32" then
+return true
+end
+if value . op == "constant" then
+local number = tonumber ( value . value )
+
+return number ~= nil and number >= 0 and number <= verify . UINT32_MAX and number % 1 == 0
+end
+
+return false
+end
+
+
+local function convert ( node , values , scope )
+local from = node . value . type
+if node . op == "narrow_f64_f32" then
+holds ( node . type == "f32" and from == "f64" , "invalid narrowing conversion" )
+elseif node . op == "widen_f32_f64" then
+holds ( node . type == "f64" and from == "f32" , "invalid widening conversion" )
+elseif node . op == "int_to_f64" then
+holds ( node . type == "f64" and ( from == "i32" or from == "u32" ) , "invalid integer promotion" )
+else
+holds (
+( node . type == "i32" or node . type == "u32" ) and ( from == "f64" or from == "i32" or from == "u32" ) ,
+"invalid numeric cast"
+)
+end
+scalarWalk ( node . value , values , scope )
+end
+
+
+local function load ( node , scope )
+local root = scope . spans [ node . span ]
+holds ( root ~= nil , "invalid load root" )
+
+local span = root
+holds (
+(
+span . kind == "read_span" or span . kind == "write_span"
+) and node . type == span . type and node . type : match ( "^struct:" ) == nil ,
+"invalid load root"
+)
+holds ( node . index == scope . index , "unbounded load index" )
+end
+
+
+
+
+
+
+local function elementRef ( node , scope )
+local root = scope . spans [ node . span ]
+local layoutName = node . type : match ( "^ref:(.+)$" )
+holds ( root ~= nil and layoutName ~= nil , "invalid struct element root" )
+
+local span = root
+holds (
+span . type == "struct:" .. tostring ( layoutName ) and scope . layouts [ tostring ( layoutName ) ] ~= nil ,
+"invalid struct element root"
+)
+holds ( node . mutable == ( span . kind == "write_span" ) and node . index == scope . index , "invalid struct element access" )
+end
+
+
+
+local function corrected ( node , values , scope )
+local rule = verify . FIXED_CORRECTED [ tostring ( node . op ) ]
+local element = rule . element
+if rule . arity == 3 then
+local args = node . args or { }
+holds ( node . type == element and # args == 3 , "invalid fused operation" )
+for _ , argument in ipairs ( args ) do
+holds ( argument . type == element , "invalid fused operand" )
+scalarWalk ( argument , values , scope )
+end
+
+return
+end
+
+local left , right = node . left , node . right
+holds (
+node . type == element and left ~= nil and left . type == element and right ~= nil and right . type == element ,
+"invalid corrected binary operation"
+)
+scalarWalk ( left , values , scope )
+scalarWalk ( right , values , scope )
+end
+
+
+local function binary ( node , values , scope )
+local op = node . op
+if op == "add" or op == "sub" or op == "mul" or op == "div" or op == "mod" or op == "pow" then
+holds ( node . type == "f64" and node . left . type == "f64" and node . right . type == "f64" , "invalid arithmetic" )
+elseif op == "band" or op == "bor" or op == "bxor" or op == "lshift" or op == "rshift" or op == "arshift" then
+holds ( node . type == "i32" and bitOperand ( node . left ) and bitOperand ( node . right ) , "invalid bitwise operation" )
+elseif op == "lt" or op == "le" or op == "gt" or op == "ge" or op == "eq" or op == "ne" then
+local mixed = verify . NUMERIC [ node . left . type ] == true and verify . NUMERIC [ node . right . type ] == true
+holds ( node . type == "bool" and ( node . left . type == node . right . type or mixed ) , "invalid comparison" )
+else
+holds (
+node . type == "bool" and node . left . type == "bool" and node . right . type == "bool" ,
+"invalid boolean operation"
+)
+end
+scalarWalk ( node . left , values , scope )
+scalarWalk ( node . right , values , scope )
+end
+
+scalarWalk = function ( node , values , scope )
+holds ( node ~= nil and node . type ~= nil , "untyped IR expression" )
+
+
+
+
+local op = node . op
+if verify . CONVERSIONS [ tostring ( op ) ] == true then
+convert ( node , values , scope )
+elseif op == "load" then
+load ( node , scope )
+elseif op == "element_ref" then
+elementRef ( node , scope )
+elseif op == "field_load" then
+local layout = scope . layouts [ node . layout ]
+holds ( layout ~= nil and ( layout . fieldTypes or { } ) [ node . field ] == node . type , "invalid struct field load" )
+scalarWalk ( node . object , values , scope )
+elseif op == "uniform" then
+local param = scope . spans [ node . name ]
+holds ( param ~= nil , "invalid uniform" )
+holds (
+( param ) . kind == "uniform" and node . type == ( param ) . type ,
+"invalid uniform"
+)
+elseif op == "local" or op == "helper_param" then
+local named = node
+holds ( values [ named . name ] == node . type , "invalid local value" )
+elseif verify . FIXED_BINARY [ tostring ( op ) ] ~= nil then
+local element = verify . FIXED_BINARY [ tostring ( op ) ]
+local pair = node
+holds (
+node . type == element and pair . left . type == element and pair . right . type == element ,
+"invalid fixed-width binary operation"
+)
+scalarWalk ( pair . left , values , scope )
+scalarWalk ( pair . right , values , scope )
+elseif op == "f32_sqrt" then
+holds ( node . type == "f32" and node . value . type == "f32" , "invalid binary32 square root" )
+scalarWalk ( node . value , values , scope )
+elseif verify . FIXED_CORRECTED [ tostring ( op ) ] ~= nil then
+corrected ( node , values , scope )
+elseif op == "constant_i32" then
+holds ( node . type == "i32" , "integer constant type" )
+elseif op == "constant" then
+holds ( node . type == "f64" and tonumber ( node . value ) ~= nil , "invalid constant" )
+elseif op == "bool" then
+holds ( node . type == "bool" and type ( node . value ) == "boolean" , "invalid boolean" )
+elseif op == "neg" or op == "not" or op == "bnot" then
+local operand = ( node ) . value
+scalarWalk ( operand , values , scope )
+local expected = op == "neg" and "f64" or op == "not" and "bool" or "i32"
+holds ( node . type == expected , "invalid unary result" )
+if op == "bnot" then
+holds ( bitOperand ( operand ) , "invalid bitwise operand" )
+end
+elseif op == "math" then
+holds ( node . type == "f64" , "invalid math result" )
+holds ( verify . MATH [ node . intrinsic ] == true , "unknown math intrinsic" )
+for _ , argument in ipairs ( node . args ) do
+holds ( argument . type == "f64" , "invalid math argument" )
+scalarWalk ( argument , values , scope )
+end
+elseif op == "helper_call" then
+local found = scope . helpers [ node . helper ]
+holds ( found ~= nil , "invalid helper call" )
+
+local helper = found
+holds (
+# node . args == # helper . params and ( node . type == helper . resultType or node . type == "multi" ) ,
+"invalid helper call"
+)
+for position , argument in ipairs ( node . args ) do
+holds ( argument . type == helper . params [ position ] . type , "invalid helper argument" )
+scalarWalk ( argument , values , scope )
+end
+elseif verify . BINARY_OPCODES [ tostring ( op ) ] == true then
+binary ( node , values , scope )
+else
+refuse ( "unknown expression opcode " .. tostring ( op ) )
+end
+end
+
+
+
+
+
+
+
+function verify . expression ( node , values , scope )
+scalarWalk ( node , values , scope )
+end
+
+
+
+local function laneTypes ( shape )
+local admitted = { }
+admitted [ shape . mask ] = true
+admitted [ shape . bits ] = true
+for _ , vector in pairs ( shape . vectorFor ) do
+admitted [ vector ] = true
+end
+
+return admitted
+end
+
+
+
+
+
+local function laneSignatures ( shape )
+local binaries = { }
+local unaries = { }
+for element , vector in pairs ( shape . vectorFor ) do
+if vector ~= shape . mask then
+for _ , verb in ipairs ( { "add" , "sub" , "mul" , "div" } ) do
+binaries [ verb .. "." .. element ] = { result = vector , operand = vector }
+end
+for _ , verb in ipairs ( { "lt" , "le" , "gt" , "ge" , "eq" , "ne" } ) do
+binaries [ verb .. "." .. element ] = { result = shape . mask , operand = vector }
+end
+unaries [ "neg." .. element ] = { result = vector , operand = vector }
+unaries [ "sqrt." .. element ] = { result = vector , operand = vector }
+end
+end
+
+return binaries , unaries
+end
+
+
+
+
+
+local function shortCircuit ( node , values , context )
+
+
+laneHolds ( node . effect == "pure_total" , "a short-circuit mask without its effect proof" )
+laneHolds (
+# node . args == 2 and node . args [
+1
+] . type == context . shape . mask and node . args [ 2 ] . type == context . shape . mask and node . type == context . shape . mask ,
+"a short-circuit mask over something that is not a mask"
+)
+laneWalk ( node . args [ 1 ] , values , context )
+laneWalk ( node . args [ 2 ] , values , context )
+end
+
+
+local function operands (
+args ,
+want ,
+count ,
+values ,
+context ,
+why
+)
+laneHolds ( # args == count , why )
+for _ , argument in ipairs ( args ) do
+laneHolds ( argument . type == want , why )
+laneWalk ( argument , values , context )
+end
+end
+
+laneWalk = function ( node , values , context )
+local shape = context . shape
+local admitted = laneTypes ( shape )
+local binaries , unaries = laneSignatures ( shape )
+local mask = shape . mask
+
+laneHolds ( node ~= nil and node . type ~= nil , "an expression with no type" )
+
+
+
+
+
+
+
+if not admitted [ node . type ] then
+
+
+
+scalarWalk ( node , values , context . scope )
+
+return
+end
+
+laneHolds (
+verify . LANE_OPCODES [ tostring ( node . op ) ] == true ,
+"an operation this vocabulary has no rule for: " .. tostring ( node . op )
+)
+
+
+
+
+
+if node . op == "local" then
+laneHolds ( values [ node . name ] == node . type , "a lane local of the wrong type" )
+elseif node . op == "vsplat" then
+laneHolds (
+# node . args == 1 and node . type ~= mask and shape . vectorFor [ node . element ] == node . type ,
+"a splat that does not carry its element"
+)
+scalarWalk ( node . args [ 1 ] , values , context . scope )
+elseif node . op == "vbool_splat" then
+laneHolds ( node . type == mask and # node . args == 1 , "a boolean splat that is not a mask" )
+scalarWalk ( node . args [ 1 ] , values , context . scope )
+elseif node . op == "vfield_load" then
+local root = context . scope . spans [ node . span ]
+local layout = context . scope . layouts [ node . layout ]
+laneHolds (
+root ~= nil and root . type == "struct:" .. tostring (
+node . layout
+) and layout ~= nil and (
+layout . fieldTypes or { }
+) [
+node . field
+] == node . scalarType and verify . FIELD_STORAGE [
+node . scalarType
+] == true and node . lanes == shape . lanes and node . type == shape . vectorFor [ node . scalarType ] ,
+"a lane load that does not match its span, field, or width"
+)
+elseif node . op == "vbinary" then
+local signature = binaries [ node . verb .. "." .. tostring ( node . element ) ]
+laneHolds ( signature ~= nil and node . type == signature . result , "a binary operation this gang does not admit" )
+operands (
+node . args ,
+signature . operand ,
+2 ,
+values ,
+context ,
+"a binary operation whose operands are not its own width"
+)
+elseif node . op == "vunary" then
+local signature = unaries [ node . verb .. "." .. tostring ( node . element ) ]
+laneHolds ( signature ~= nil and node . type == signature . result , "a unary operation this gang does not admit" )
+operands (
+node . args ,
+signature . operand ,
+1 ,
+values ,
+context ,
+"a unary operation whose operand is not its own width"
+)
+elseif node . op == "vmask" then
+local count = node . verb == "not" and 1 or 2
+operands ( node . args , mask , count , values , context , "a mask operation over something that is not a mask" )
+laneHolds ( node . type == mask , "a mask operation that does not produce a mask" )
+elseif node . op == "vshort" then
+shortCircuit ( node , values , context )
+elseif node . op == "vselect" then
+laneHolds (
+# node . args == 3 and node . args [
+1
+] . type == mask and node . args [ 2 ] . type == node . type and node . args [ 3 ] . type == node . type ,
+"a select whose arms disagree, or whose condition is not a mask"
+)
+laneWalk ( node . args [ 1 ] , values , context )
+laneWalk ( node . args [ 2 ] , values , context )
+laneWalk ( node . args [ 3 ] , values , context )
+elseif node . op == "vmath" then
+laneHolds (
+node . type == shape . vectorFor [ "f64" ] and verify . MATH [ node . intrinsic ] == true ,
+"a math operation outside the closed set, or not in binary64 lanes"
+)
+operands ( node . args , node . type , # node . args , values , context , "a math argument of the wrong width" )
+elseif node . op == "vcorrected" then
+laneHolds (
+node . type == "f32x8" and verify . CORRECTED_ARITY [ node . helper ] == # node . args ,
+"a corrected operation with the wrong helper or arity"
+)
+operands ( node . args , node . type , # node . args , values , context , "a corrected operand of the wrong width" )
+elseif node . op == "vbitwise" then
+local verb = node . verb
+laneHolds (
+node . type == shape . bits and verify . BITWISE_ARITY [ verb ] ~= nil ,
+"a bitwise operation outside the gang's bit vector"
+)
+operands (
+node . args ,
+shape . bits ,
+verify . BITWISE_ARITY [ verb ] ,
+values ,
+context ,
+"a bitwise operand outside the bit vector"
+)
+elseif node . op == "vround" then
+
+
+
+
+laneHolds (
+( shape . rounding or { } ) [ node . element ] == node . narrow and node . type == shape . vectorFor [ node . element ] ,
+"a rounding this gang does not need or cannot do"
+)
+operands ( node . args , node . type , 1 , values , context , "a rounding of something that is not its own width" )
+elseif node . op == "vbits" then
+laneHolds (
+admitted [
+node . type
+] == true and # node . args == 1 and admitted [ node . args [ 1 ] . type ] == true and node . args [ 1 ] . type ~= node . type ,
+"a bit conversion that does not change vector"
+)
+laneWalk ( node . args [ 1 ] , values , context )
+else
+refuse ( "invalid lane IR: an operation this vocabulary has no rule for" )
+end
+end
+
+
+
+
+
+
+
+function verify . laneExpression ( node , values , context )
+laneWalk ( node , values , context )
+end
+
+
+
+local function inherit ( values )
+local copied = { }
+for name , entry in pairs ( values ) do
+copied [ name ] = entry
+end
+
+return copied
+end
+
+
+local function assignment (
+entry ,
+values ,
+scope ,
+stored
+)
+local target = entry . target
+if target . kind == "local" then
+holds ( values [ tostring ( target . name ) ] == target . type , "invalid local assignment target" )
+else
+local layout = scope . layouts [ tostring ( target . layout ) ]
+local object = target . object
+holds (
+object ~= nil and (
+object
+) . mutable == true and layout ~= nil and (
+layout
+) . fieldTypes ~= nil and (
+( layout ) . fieldTypes or { }
+) [ tostring ( target . field ) ] == target . type ,
+"invalid field assignment target"
+)
+scalarWalk ( object , values , scope )
+end
+holds ( entry . value . type == target . type , "assignment type mismatch" )
+scalarWalk ( entry . value , values , scope )
+end
+
+
+
+
+
+local function block (
+statements ,
+inherited ,
+scope ,
+stored
+)
+local values = inherit ( inherited )
+for _ , statement in ipairs ( statements ) do
+if statement . op == "let" then
+holds ( values [ statement . name ] == nil and statement . type == statement . value . type , "invalid local declaration" )
+scalarWalk ( statement . value , values , scope )
+values [ statement . name ] = statement . type
+elseif statement . op == "multi_let" then
+scalarWalk ( statement . call , values , scope )
+
+local resultTypes = statement . call . resultTypes or { }
+holds (
+statement . call . type == "multi" and # statement . bindings == # resultTypes ,
+"invalid multiple-result declaration"
+)
+for position , bound in ipairs ( statement . bindings ) do
+holds (
+values [ bound . name ] == nil and bound . type == resultTypes [ position ] ,
+"invalid multiple-result binding"
+)
+values [ bound . name ] = bound . type
+end
+elseif statement . op == "store" then
+holds ( scope . writes [ statement . span ] == true and statement . index == scope . index , "invalid store root" )
+scalarWalk ( statement . value , values , scope )
+holds ( statement . value . type == ( scope . spans [ statement . span ] ) . type , "store type mismatch" )
+stored [ statement . span ] = true
+elseif statement . op == "assign" then
+for _ , entry in ipairs ( statement . values ) do
+assignment ( entry , values , scope , stored )
+end
+elseif statement . op == "if" then
+for _ , clause in ipairs ( statement . clauses ) do
+holds ( clause . condition . type == "bool" , "non-boolean branch" )
+scalarWalk ( clause . condition , values , scope )
+block ( clause . body , values , scope , stored )
+end
+if statement . elseBody ~= nil then
+block ( statement . elseBody or { } , values , scope , stored )
+end
+elseif statement . op == "fornum" then
+for _ , bound in ipairs ( { statement . from , statement . to } ) do
+holds ( bound . type == "i32" or bound . type == "u32" or bound . type == "f64" , "non-numeric for bound" )
+scalarWalk ( bound , values , scope )
+end
+holds ( statement . binding . type == "i32" , "for induction variable type" )
+
+local inner = inherit ( values )
+inner [ statement . binding . name ] = "i32"
+block ( statement . body , inner , scope , stored )
+elseif statement . op == "while" then
+holds ( statement . condition . type == "bool" , "non-boolean loop condition" )
+scalarWalk ( statement . condition , values , scope )
+block ( statement . body , values , scope , stored )
+elseif statement . op == "block" then
+block ( statement . body , values , scope , stored )
+else
+holds ( statement . op == "break" or statement . op == "continue" , "unknown statement opcode" )
+end
+end
+end
+
+
+
+
+
+
+
+local function laneBlock (
+statements ,
+inherited ,
+context ,
+loopContext
+)
+local mask = context . shape . mask
+local values = inherit ( inherited )
+for _ , statement in ipairs ( statements ) do
+if statement . op == "let" then
+laneHolds (
+values [ statement . name ] == nil and statement . type == statement . value . type ,
+"invalid lane local declaration"
+)
+laneWalk ( statement . value , values , context )
+values [ statement . name ] = statement . type
+elseif statement . op == "vassign" then
+for _ , entry in ipairs ( statement . values ) do
+local target = entry . target
+laneWalk ( entry . value , values , context )
+if target . kind == "local" then
+laneHolds ( values [ target . name ] == entry . value . type , "invalid lane local assignment" )
+else
+local root = context . scope . spans [ target . span ]
+local layout = context . scope . layouts [ target . layout ]
+laneHolds (
+target . kind == "vfield"
+and root ~= nil
+and root . kind == "write_span"
+and root . type == "struct:"
+.. tostring (
+target . layout
+) and layout ~= nil and (
+layout . fieldTypes or { }
+) [
+target . field
+] == target . scalarType and verify . FIELD_STORAGE [
+target . scalarType
+] == true and entry . value . type == context . shape . vectorFor [ target . scalarType ] ,
+"invalid lane field assignment"
+)
+end
+end
+elseif statement . op == "vwhile" then
+laneHolds (
+statement . live . type == mask
+and statement . executing . type == mask
+and statement . live . name ~= statement . executing . name
+and values [
+statement . live . name
+] == nil and values [ statement . executing . name ] == nil ,
+"invalid lane-loop mask bindings"
+)
+laneWalk ( statement . initial , values , context )
+laneWalk ( statement . condition , values , context )
+laneHolds (
+statement . initial . type == mask and statement . condition . type == mask ,
+"invalid lane-loop condition"
+)
+
+local inner = inherit ( values )
+inner [ statement . live . name ] = mask
+inner [ statement . executing . name ] = mask
+laneBlock ( statement . body , inner , context , statement )
+elseif statement . op == "vwhile_uniform" then
+
+
+
+scalarWalk ( statement . condition , values , context . scope )
+laneHolds ( statement . condition . type == "bool" , "a uniform lane loop without a boolean condition" )
+laneBlock ( statement . body , values , context , loopContext )
+elseif statement . op == "vbreak" or statement . op == "vcontinue" then
+laneHolds (
+loopContext ~= nil
+and statement . live . name == loopContext . live . name
+and statement . executing . name == loopContext . executing . name ,
+"lane loop control escaped its loop"
+)
+laneWalk ( statement . mask , values , context )
+laneHolds ( statement . mask . type == mask , "lane loop control needs a mask" )
+else
+refuse ( "unknown lane statement opcode " .. tostring ( statement . op ) )
+end
+end
+end
+
+
+local function layoutsByName ( program )
+local layouts = { }
+for _ , layout in ipairs ( program . layouts or { } ) do
+holds ( layouts [ layout . name ] == nil and layout . cName ~= nil and # layout . fields > 0 , "invalid native layout" )
+
+local fields = { }
+for _ , field in ipairs ( layout . fields ) do
+holds ( fields [ field . name ] == nil and verify . FIELD_STORAGE [ field . type ] == true , "invalid native layout field" )
+fields [ field . name ] = field . type
+end
+layout . fieldTypes = fields
+layouts [ layout . name ] = layout
+end
+
+return layouts
+end
+
+
+
+
+
+local function signature (
+program ,
+layouts
+)
+local byName = { }
+local byRegion = { }
+local writes = { }
+local primary = nil
+for _ , param in ipairs ( program . params ) do
+holds ( byName [ param . name ] == nil , "duplicate IR parameter" )
+holds (
+param . kind == "write_span" or param . kind == "read_span" or param . kind == "uniform" ,
+"unknown IR parameter kind"
+)
+if param . kind == "uniform" then
+holds ( verify . NUMERIC [ param . type ] == true and param . region == nil , "invalid IR uniform" )
+else
+local structName = param . type : match ( "^struct:(.+)$" )
+local element = verify . FIELD_STORAGE [
+param . type
+] == true or structName ~= nil and layouts [ tostring ( structName ) ] ~= nil
+holds ( element and param . region ~= nil and byRegion [ tostring ( param . region ) ] == nil , "invalid IR span" )
+holds ( param . access == ( param . kind == "write_span" and "readwrite" or "read" ) , "invalid IR region access" )
+byRegion [ tostring ( param . region ) ] = param
+if param . kind == "write_span" then
+writes [ param . name ] = true
+primary = primary or param
+end
+end
+byName [ param . name ] = param
+end
+holds (
+primary ~= nil and program . loop . count == ( primary ) . name ,
+"loop is not bounded by its primary output"
+)
+
+return byName , byRegion , writes , primary
+end
+
+
+
+
+
+
+local function regions ( program , byRegion )
+local declared = { }
+for _ , region in ipairs ( program . regions ) do
+local param = byRegion [ region . id ]
+holds ( param ~= nil and declared [ region . id ] == nil , "invalid or duplicate region declaration" )
+
+local span = param
+holds ( region . param == span . name and region . access == span . access , "region declaration mismatch" )
+holds ( region . proof == tostring ( span . ownership ) .. "_borrow" , "invalid region proof" )
+declared [ region . id ] = true
+end
+
+local count = 0
+for id in pairs ( byRegion ) do
+holds ( declared [ id ] == true , "undeclared parameter region" )
+count = count + 1
+end
+
+local seen = { }
+for _ , fact in ipairs ( program . aliasFacts ) do
+holds (
+byRegion [ fact . left ] ~= nil and byRegion [ fact . right ] ~= nil and fact . left ~= fact . right ,
+"alias fact references an invalid region"
+)
+
+local key = fact . left < fact . right and fact . left .. ":" .. fact . right or fact . right .. ":" .. fact . left
+holds ( seen [ key ] == nil , "duplicate alias fact" )
+
+local hasWrite = (
+byRegion [ fact . left ]
+) . kind == "write_span" or ( byRegion [ fact . right ] ) . kind == "write_span"
+holds ( fact . relation == ( hasWrite and "disjoint" or "may_alias" ) , "invalid alias relationship" )
+holds ( fact . proof == ( hasWrite and "exclusive_borrow" or "shared_borrows" ) , "invalid alias proof" )
+seen [ key ] = true
+end
+holds ( # program . aliasFacts == count * ( count - 1 ) / 2 , "incomplete alias matrix" )
+end
+
+
+
+local function bounds ( program , byName , primary )
+local rangeGuard = program . rangeGuard
+if rangeGuard ~= nil then
+local guard = rangeGuard
+holds (
+program . loop . first == guard . first and program . loop . last == guard . last and guard . count == primary . name ,
+"loop range proof mismatch"
+)
+holds (
+byName [
+guard . first
+] ~= nil and (
+byName [ guard . first ]
+) . sourceType == "integer" and byName [
+guard . last
+] ~= nil and ( byName [ guard . last ] ) . sourceType == "integer" ,
+"range proof does not use integer uniforms"
+)
+else
+holds ( program . loop . first == 1 and program . loop . last == primary . name , "invalid full-span loop" )
+end
+
+local guarded = { }
+for _ , guard in ipairs ( program . guards ) do
+holds ( guard . op == "equal_count" and guard . left == primary . name , "invalid IR guard" )
+holds ( byName [ guard . right ] ~= nil and ( byName [ guard . right ] ) . region ~= nil , "guarded non-span" )
+guarded [ guard . right ] = true
+end
+for _ , param in ipairs ( program . params ) do
+if param . region ~= nil and param . name ~= primary . name then
+holds ( guarded [ param . name ] == true , "unguarded IR span" )
+end
+end
+end
+
+
+local function helperBodies ( program , scope )
+for _ , helper in ipairs ( program . helpers or { } ) do
+local values = { }
+for _ , param in ipairs ( helper . params ) do
+holds ( values [ param . name ] == nil , "duplicate helper parameter" )
+values [ param . name ] = param . type
+end
+holds (
+# helper . values == # helper . resultTypes and helper . resultType == helper . resultTypes [ 1 ] ,
+"helper result mismatch"
+)
+for position , value in ipairs ( helper . values ) do
+holds ( value . type == helper . resultTypes [ position ] , "helper result type mismatch" )
+scalarWalk ( value , values , scope )
+end
+end
+end
+
+
+
+
+
+
+function verify . program ( program )
+holds ( program . version == scalarIR . VERSION , "unknown native C IR version" )
+holds ( program . symbol == scalarIR . privateSymbol ( program . name ) , "private symbol does not match function identity" )
+
+local layouts = layoutsByName ( program )
+local byName , byRegion , writes , primary = signature ( program , layouts )
+bounds ( program , byName , primary )
+regions ( program , byRegion )
+
+local helpers = { }
+for _ , helper in ipairs ( program . helpers or { } ) do
+holds ( helpers [ helper . name ] == nil , "duplicate IR helper" )
+helpers [ helper . name ] = helper
+end
+
+local scope = setmetatable({ spans =
+byName ,  layouts =
+layouts ,  helpers =
+helpers ,  writes =
+writes ,  index =
+program . loop . index }, verify.Scope)
+
+helperBodies ( program , scope )
+
+local uniforms = { }
+for _ , param in ipairs ( program . params ) do
+if param . kind == "uniform" then
+uniforms [ param . name ] = param . type
+end
+end
+
+local stored = { }
+block ( program . loop . statements , uniforms , scope , stored )
+for output in pairs ( writes ) do
+if ( byName [ output ] ) . type : match ( "^struct:" ) == nil then
+holds ( stored [ output ] == true , "scalar IR output is never stored" )
+end
+end
+
+local lanes = program . lanes
+if lanes ~= nil then
+local body = lanes
+local shape = lane . SHAPE_BY_NAME [ body . shape ]
+holds (
+program . wantsLanes == true and shape ~= nil and body . lanes == ( shape ) . lanes ,
+"invalid lane width or missing SIMD contract"
+)
+laneBlock ( body . statements , uniforms , setmetatable({ shape =  shape ,  scope =  scope }, verify.Context) , nil )
+end
+
+return program
+end
+
+return verify
 
 end
 package.preload["nupp.compiler.associated"] = function(...)
@@ -3559,13 +12051,21 @@ local header = binding . header
 if header : sub ( 1 , 1 ) ~= "/" then
 header = join ( base , header )
 end
-local text , warnings = importc . import ( header , {
+local text , warnings , details = importc . import ( header , {
 lib = binding . library or dep . load or libraryPath ,
 cc = dep . cc ,
 cppflags = extraCppflags or dep . cppflags ,
+bridge = binding . bridge ,
+macros = binding . macros ,
+bridgeInclude = binding . header ,
 } )
 if not text then
 return nil , table . concat ( warnings or { } , "; " )
+end
+for _ , disposition in ipairs ( details and details . dispositions or { } ) do
+if disposition . reason == "invalid-macro-signature" then
+return nil , "invalid C macro bridge " .. tostring ( disposition . name )
+end
 end
 for _ , warning in ipairs ( warnings or { } ) do
 io . stderr : write ( "nupp: warning: " .. warning .. "\n" )
@@ -3579,7 +12079,19 @@ return nil , err
 end
 end
 
-return output
+local bridge = nil
+if details and details . bridgeSource then
+bridge = join ( root , join ( outDir , "generated/" .. name .. "_bridge.c" ) )
+local bridgeCurrent = readFile ( bridge )
+if bridgeCurrent ~= details . bridgeSource then
+local ok , err = writeFile ( bridge , details . bridgeSource )
+if not ok then
+return nil , err
+end
+end
+end
+
+return output , nil , bridge
 end
 
 local function buildC ( root , outDir , name , dep , previous , childResults )
@@ -3623,6 +12135,39 @@ return nil , "pkg-config returned invalid flags for " .. dep . pkgConfig
 end
 pkgFlags = parsed
 end
+local cppflags = { }
+for _ , flag in ipairs ( dep . cppflags or { } ) do
+cppflags [ # cppflags + 1 ] = flag
+end
+for _ , dir in ipairs ( dep . includeDirs or { } ) do
+cppflags [ # cppflags + 1 ] = "-I" .. join ( base , dir )
+end
+for _ , flag in ipairs ( pkgFlags ) do
+if flag : match ( "^-I" ) or flag : match ( "^-D" ) then
+cppflags [ # cppflags + 1 ] = flag
+end
+end
+local hasMacroBridge = configuredBinding and configuredBinding . macros and next ( configuredBinding . macros ) ~= nil
+local wantsLibrary = # sources > 0 or ( configuredBinding and configuredBinding . bridge ) or hasMacroBridge
+local output = wantsLibrary and join ( root , dep . out or join ( outDir , "lib/" .. sharedLibraryName ( name ) ) ) or nil
+local binding , bindingErr , bridge = generateBinding (
+root ,
+outDir ,
+name ,
+dep ,
+base ,
+dep . load or output or dep . pkgConfig ,
+cppflags
+)
+if bindingErr then
+return nil , bindingErr
+end
+if bridge then
+sources [ # sources + 1 ] = bridge
+nativeInputs [ # nativeInputs + 1 ] = bridge
+table . sort ( sources )
+table . sort ( nativeInputs )
+end
 local key = hash . digest (
 stable (
 dep
@@ -3630,12 +12175,14 @@ dep
 nativeInputs
 ) .. "\0" .. version .. "\0" .. stable ( pkgFlags ) .. "\0" .. stable ( childResults )
 )
-local output = nil
 if # sources > 0 then
-output = join ( root , dep . out or join ( outDir , "lib/" .. sharedLibraryName ( name ) ) )
-if not previous or previous . key ~= key or not exists ( output ) then
-mkdir ( dirname ( output ) )
-local stagedOutput = output .. ".tmp"
+local builtOutput = output
+if not builtOutput then
+return nil , "C dependency " .. name .. " has sources but no library output"
+end
+if not previous or previous . key ~= key or not exists ( builtOutput ) then
+mkdir ( dirname ( builtOutput ) )
+local stagedOutput = builtOutput .. ".tmp"
 os . remove ( stagedOutput )
 local argv = { compiler }
 local osName = ( jit and jit . os or "" ) : lower ( )
@@ -3651,6 +12198,12 @@ argv [ # argv + 1 ] = "-o" ;
 argv [ # argv + 1 ] = stagedOutput
 for _ , dir in ipairs ( dep . includeDirs or { } ) do
 argv [ # argv + 1 ] = "-I" .. join ( base , dir )
+end
+if bridge then
+argv [ # argv + 1 ] = "-I" .. base
+end
+for _ , flag in ipairs ( dep . cppflags or { } ) do
+argv [ # argv + 1 ] = flag
 end
 for _ , flag in ipairs ( dep . cflags or { } ) do
 argv [ # argv + 1 ] = flag
@@ -3679,35 +12232,11 @@ os . remove ( stagedOutput )
 if not binary then
 return nil , binaryErr
 end
-local installed , installErr = writeFile ( output , binary )
+local installed , installErr = writeFile ( builtOutput , binary )
 if not installed then
 return nil , installErr
 end
 end
-end
-local cppflags = { }
-for _ , flag in ipairs ( dep . cppflags or { } ) do
-cppflags [ # cppflags + 1 ] = flag
-end
-for _ , dir in ipairs ( dep . includeDirs or { } ) do
-cppflags [ # cppflags + 1 ] = "-I" .. join ( base , dir )
-end
-for _ , flag in ipairs ( pkgFlags ) do
-if flag : match ( "^-I" ) or flag : match ( "^-D" ) then
-cppflags [ # cppflags + 1 ] = flag
-end
-end
-local binding , bindingErr = generateBinding (
-root ,
-outDir ,
-name ,
-dep ,
-base ,
-dep . load or output or dep . pkgConfig ,
-cppflags
-)
-if bindingErr then
-return nil , bindingErr
 end
 
 return { key = key , output = output , binding = binding }
@@ -4703,6 +13232,9 @@ local manifest = { }
 
 
 
+
+
+
 local function validateArray ( value , label , itemType , required )
 if value == nil then
 if required then
@@ -4776,6 +13308,7 @@ local DOCS_KEYS = {
 "kind" ,
 "dependencies" ,
 "entries" ,
+"exports" ,
 "resources" ,
 "output" ,
 "stub" ,
@@ -4835,6 +13368,7 @@ local TARGET_KEYS = {
 "platforms" ,
 "platformOutputs" ,
 "entries" ,
+"exports" ,
 "sources" ,
 "resources" ,
 "dependencies" ,
@@ -4923,7 +13457,7 @@ luarocks = {
 }
 
 
-local BINDING_KEYS = { "header" , "library" , "out" }
+local BINDING_KEYS = { "header" , "library" , "out" , "bridge" , "macros" }
 
 local function validateKeys ( value , known , label )
 if type ( value ) ~= "table" then
@@ -5006,8 +13540,8 @@ if type ( target ) ~= "table" then
 return nil , label .. " must be a table"
 end
 local kind = target . kind or "modules"
-if kind ~= "modules" and kind ~= "docs" and kind ~= "bundle" and kind ~= "binary" then
-return nil , label .. ".kind must be \"modules\", \"bundle\", \"binary\", or \"docs\""
+if kind ~= "modules" and kind ~= "docs" and kind ~= "bundle" and kind ~= "binary" and kind ~= "component" then
+return nil , label .. ".kind must be \"modules\", \"bundle\", \"binary\", \"component\", or \"docs\""
 end
 if kind ~= "docs" then
 local valid , err = validateKeys ( target , TARGET_KEYS , label )
@@ -5139,7 +13673,7 @@ local valid , err = validateArray (
 target . entries ,
 label .. ".entries" ,
 "string" ,
-kind == "modules" or kind == "bundle" or kind == "binary"
+kind == "modules" or kind == "bundle" or kind == "binary" or kind == "component"
 )
 if not valid then
 return nil , err
@@ -5149,6 +13683,23 @@ valid , err = validateString ( target . output , label .. ".output" )
 if not valid then
 return nil , err
 end
+end
+valid , err = validateArray ( target . exports , label .. ".exports" , "string" )
+if not valid then
+return nil , err
+end
+if target . exports ~= nil and kind ~= "component" then
+return nil , label .. ".exports is only valid for a component target"
+end
+local seenExports = { }
+for index , export in ipairs ( target . exports or { } ) do
+if not export : match ( "^[%a_][%w_%.]*%.[%a_][%w_]*$" ) then
+return nil , label .. ".exports[" .. index .. "] must name a dotted module function"
+end
+if seenExports [ export ] then
+return nil , label .. ".exports[" .. index .. "] duplicates " .. export
+end
+seenExports [ export ] = true
 end
 valid , err = validateArray ( target . sources , label .. ".sources" , "string" , kind == "docs" )
 if not valid then
@@ -5326,6 +13877,34 @@ end
 valid , err = validateKeys ( dep . bindings , BINDING_KEYS , "dependencies." .. name .. ".bindings" )
 if not valid then
 return nil , err
+end
+if dep . bindings . bridge ~= nil and type ( dep . bindings . bridge ) ~= "boolean" then
+return nil , "dependencies." .. name .. ".bindings.bridge must be a boolean"
+end
+if dep . bindings . macros ~= nil then
+if type ( dep . bindings . macros ) ~= "table" then
+return nil , "dependencies." .. name .. ".bindings.macros must be a table"
+end
+for macro , recipe in pairs ( dep . bindings . macros ) do
+local prefix = "dependencies." .. name .. ".bindings.macros." .. tostring ( macro )
+if type ( macro ) ~= "string" or macro == "" or type ( recipe ) ~= "table" then
+return nil , prefix .. " must name a signature table"
+end
+valid , err = validateKeys ( recipe , { "parameters" , "result" } , prefix )
+if not valid then
+return nil , err
+end
+if type ( recipe . parameters ) ~= "table" then
+return nil , prefix .. ".parameters must be an array of strings"
+end
+valid , err = validateArray ( recipe . parameters , prefix .. ".parameters" , "string" )
+if not valid then
+return nil , err
+end
+if recipe . result ~= nil and type ( recipe . result ) ~= "string" then
+return nil , prefix .. ".result must be a string"
+end
+end
 end
 end
 valid , err = validateArray ( dep . dependencies , "dependencies." .. name .. ".dependencies" , "string" )
@@ -6943,6 +15522,22 @@ local package_ = { }
 
 
 
+
+local function interpolate ( format , ... )
+return string . format ( format , ... )
+end
+
+local function stringArray ( values )
+local quoted = { }
+for _ , value in ipairs ( values or { } ) do
+quoted [ # quoted + 1 ] = interpolate ( "%q" , value )
+end
+
+return "{" .. table . concat ( quoted , "," ) .. "}"
+end
+
+
+
 local hostAbiVersion = 1
 
 
@@ -7009,11 +15604,24 @@ banner ,
 modules ,
 workerDispatch ,
 runtimeModules ,
-hostFeatures
+hostFeatures ,
+component
 )
 local outDir = target . outDir or "build"
 local mainName , mainPath = entryModule ( root , outDir , target )
-local chunks = { banner or "" }
+local chunks = component and {
+"-- NUPP-COMPONENT 1\n" ,
+interpolate (
+"return {format=1,hostAbi=%d,entry=%q,layoutTarget=%s,exports=%s,requiredHostFeatures=%s,install=function()\n" ,
+hostAbiVersion ,
+mainName ,
+target . layoutTarget and interpolate ( "%q" , target . layoutTarget ) or "nil" ,
+stringArray ( target . exports ) ,
+stringArray ( hostFeatures )
+) ,
+} or { banner or "" }
+local collisionIndex
+local installedModules = { }
 
 if hostFeatures then
 local selected = { }
@@ -7035,6 +15643,7 @@ chunks [
 "if not __nuppHostFeatures[%q] then error(%q, 0) end\n"
 ) : format ( feature , "nupp: payload requires host feature " .. feature )
 end
+if not component then
 local preloads = {
 { feature = "cjson" , modules = { "cjson" , "cjson.safe" } } ,
 { feature = "lpeg" , modules = { "lpeg" } } ,
@@ -7048,7 +15657,13 @@ chunks [ # chunks + 1 ] = ( "package.preload[%q] = nil\n" ) : format ( moduleNam
 end
 end
 end
-chunks [ # chunks + 1 ] = "rawset(_G, \"__nuppHost\", nil)\nend\n"
+chunks [ # chunks + 1 ] = "rawset(_G, \"__nuppHost\", nil)\n"
+end
+chunks [ # chunks + 1 ] = "end\n"
+end
+if component then
+collisionIndex = # chunks + 1
+chunks [ collisionIndex ] = ""
 end
 
 
@@ -7070,6 +15685,7 @@ local text , readErr = readFile ( rock . path )
 if not text then
 return nil , readErr
 end
+installedModules [ # installedModules + 1 ] = rock . name
 chunks [ # chunks + 1 ] = ( "package.preload[%q] = function(...)\n" ) : format ( rock . name )
 chunks [ # chunks + 1 ] = text
 chunks [ # chunks + 1 ] = "\nend\n"
@@ -7083,11 +15699,12 @@ end
 table . sort ( names )
 for _ , name in ipairs ( names ) do
 local path = ( built [ name ] ) . output
-if path and normalize ( path ) ~= normalize ( mainPath ) then
+if path and ( component or normalize ( path ) ~= normalize ( mainPath ) ) then
 local text , readErr = readFile ( path )
 if not text then
 return nil , readErr
 end
+installedModules [ # installedModules + 1 ] = name
 chunks [ # chunks + 1 ] = ( "package.preload[%q] = function(...)\n" ) : format ( name )
 chunks [ # chunks + 1 ] = text
 chunks [ # chunks + 1 ] = "\nend\n"
@@ -7106,6 +15723,7 @@ local text , readErr = readFile ( path )
 if not text then
 return nil , readErr
 end
+installedModules [ # installedModules + 1 ] = name
 chunks [ # chunks + 1 ] = ( "package.preload[%q] = function(...)\n" ) : format ( name )
 chunks [ # chunks + 1 ] = text
 chunks [ # chunks + 1 ] = "\nend\n"
@@ -7142,18 +15760,80 @@ end
 table . sort ( resources , function ( a , b )
 return a . name < b . name
 end )
+if not component or # resources > 0 then
+installedModules [ # installedModules + 1 ] = "nupp.embedded"
 chunks [ # chunks + 1 ] = 'package.preload["nupp.embedded"] = function()\n'
 chunks [ # chunks + 1 ] = "return {\n"
 for _ , resource in ipairs ( resources ) do
 chunks [ # chunks + 1 ] = ( "[%q] = %s,\n" ) : format ( resource . name , longString ( resource . text ) )
 end
 chunks [ # chunks + 1 ] = "}\nend\n"
+end
 
-local mainText , mainErr = readFile ( mainPath )
+local mainText
+if not component or built [ mainName ] == nil then
+local mainErr
+mainText , mainErr = readFile ( mainPath )
 if not mainText then
 return nil , mainErr
 end
-if workerDispatch then
+end
+if component then
+if built [ mainName ] == nil then
+installedModules [ # installedModules + 1 ] = mainName
+chunks [ # chunks + 1 ] = ( "package.preload[%q] = function(...)\n" ) : format ( mainName )
+chunks [ # chunks + 1 ] = assert ( mainText )
+chunks [ # chunks + 1 ] = "\nend\n"
+end
+
+local collision = { "do\nlocal __nuppLoaded = package.loaded\nlocal __nuppPreload = package.preload\n" , }
+for _ , name in ipairs ( installedModules ) do
+collision [
+# collision + 1
+] = interpolate (
+"if __nuppLoaded[%q] ~= nil or __nuppPreload[%q] ~= nil then error(%q, 0) end\n" ,
+name ,
+name ,
+"nupp: component module collision: " .. name
+)
+end
+collision [ # collision + 1 ] = "local __nuppPublic = rawget(_G, \"__nuppComponentExports\") or {}\n"
+for _ , name in ipairs ( target . exports or { } ) do
+collision [
+# collision + 1
+] = interpolate (
+"if __nuppPublic[%q] then error(%q, 0) end\n" ,
+name ,
+"nupp: component export collision: " .. name
+)
+end
+collision [ # collision + 1 ] = "rawset(_G, \"__nuppComponentExports\", __nuppPublic)\n"
+for _ , name in ipairs ( target . exports or { } ) do
+collision [ # collision + 1 ] = interpolate ( "__nuppPublic[%q] = true\n" , name )
+end
+collision [ # collision + 1 ] = "end\n"
+chunks [ assert ( collisionIndex ) ] = table . concat ( collision )
+
+chunks [ # chunks + 1 ] = "local __nuppExports = {}\n"
+for _ , name in ipairs ( target . exports or { } ) do
+local moduleName , member = name : match ( "^(.*)%.([^.]+)$" )
+chunks [
+# chunks + 1
+] = interpolate (
+"__nuppExports[%q] = function(...) local __nuppModule = require(%q); "
+.. "local __nuppCallable = __nuppModule[%q]; "
+.. "if type(__nuppCallable) ~= \"function\" then error(%q, 0) end; "
+.. "return __nuppCallable(...) end\n" ,
+name ,
+moduleName ,
+member ,
+"nupp: component export is not callable: " .. name
+)
+end
+chunks [
+# chunks + 1
+] = interpolate ( "return {start=function() return require(%q) end,exports=__nuppExports}\nend}\n" , mainName )
+elseif workerDispatch then
 
 
 
@@ -7174,6 +15854,12 @@ end
 local function bundleOutput ( root , target , name )
 local outDir = target . outDir or "build"
 return join ( root , target . output or join ( outDir , name .. ".lua" ) )
+end
+
+
+local function componentOutput ( root , target , name )
+local outDir = target . outDir or "build"
+return join ( root , target . output or join ( outDir , name .. ".nuppc" ) )
 end
 
 
@@ -7471,6 +16157,7 @@ package_ . longString = longString
 package_ . entryModule = entryModule
 package_ . bundleText = bundleText
 package_ . bundleOutput = bundleOutput
+package_ . componentOutput = componentOutput
 package_ . binaryOutput = binaryOutput
 package_ . stampFile = stampFile
 package_ . posixArchive = posixArchive
@@ -8390,6 +17077,7 @@ local targetConfig = tasks . targetConfig
 local buildDependencies = deps . build
 local buildModules = modules . build
 local bundleText , bundleOutput = packaging . bundleText , packaging . bundleOutput
+local componentOutput = packaging . componentOutput
 local binaryOutput = packaging . binaryOutput
 local stampFile = packaging . stampFile
 
@@ -8507,7 +17195,12 @@ return ( require ( "nupp.compiler.doc" ) . build ( root , config , target , {
 checkOnly = opts . checkOnly ,
 output = opts . outDir ,
 } ) )
-elseif target . kind and target . kind ~= "modules" and target . kind ~= "bundle" and target . kind ~= "binary" then
+elseif target . kind
+and target . kind ~= "modules"
+and target . kind ~= "bundle"
+and target . kind ~= "binary"
+and target . kind ~= "component"
+then
 
 
 
@@ -8620,7 +17313,7 @@ newState . outputs [ output ] = true
 end
 
 
-if target . kind == "bundle" or target . kind == "binary" then
+if target . kind == "bundle" or target . kind == "binary" or target . kind == "component" then
 report : at ( "bundle" )
 report : step ( "bundling " .. ( target . name or target . kind ) )
 local runtimeModules = { }
@@ -8643,7 +17336,10 @@ nil ,
 newState . modules ,
 resolvedEffects [ "native.workers" ] == true ,
 runtimeModules ,
-target . kind == "binary" and target . stub == "nupp" and requiredHostFeatures or nil
+(
+( target . kind == "binary" and target . stub == "nupp" ) or target . kind == "component"
+) and requiredHostFeatures or nil ,
+target . kind == "component"
 )
 if not text then
 io . stderr : write ( "nupp: " .. tostring ( bundleErr ) .. "\n" )
@@ -8682,7 +17378,11 @@ if archive then
 newState . outputs [ archive ] = true
 end
 else
-output = bundleOutput ( root , target , name )
+output = target . kind == "component" and componentOutput (
+root ,
+target ,
+name
+) or bundleOutput ( root , target , name )
 local written , writeErr = writeFile ( output , text )
 if not written then
 io . stderr : write ( "nupp: " .. tostring ( writeErr ) .. "\n" )
@@ -10325,7 +19025,9 @@ local function optionalPointer ( t )
 if t and t . tag == "union" and t . hasNil and # ( t . members or { } ) == 2 then
 local first , second = t . members [ 1 ] , t . members [ 2 ]
 local other = first and first . tag == "nil" and second or first
-if other and ( other . tag == "ptr" or other . tag == "cstring" or other . tag == "voidptr" ) then
+if other and (
+other . tag == "ptr" or other . tag == "cstring" or other . tag == "voidptr" or other . tag == "func"
+) then
 return other
 end
 end
@@ -10571,16 +19273,16 @@ end
 if # params == 0 then
 params [ 1 ] = "void"
 end
-local result = "void"
+local named = signature . symbol .. "(" .. table . concat ( params , ", " ) .. ")"
 if signature . result then
-local rendered , why = renderDeclaration ( signature . result , "" , false )
+local rendered , why = renderDeclaration ( signature . result , named , false )
 if not rendered then
 return nil , "result " .. tostring ( why )
 end
-result = rendered
+return rendered .. ";"
 end
 
-return result .. " " .. signature . symbol .. "(" .. table . concat ( params , ", " ) .. ");"
+return "void " .. named .. ";"
 end
 
 local function macroName ( name )
@@ -10837,6 +19539,13 @@ local cdecl = { }
 
 
 
+
+
+
+
+
+
+
 local CT_NUM , CT_STRUCT , CT_PTR , CT_ARRAY = 0 , 1 , 2 , 3
 local CT_VOID , CT_ENUM , CT_FUNC = 4 , 5 , 6
 local CT_TYPEDEF , CT_ATTRIB , CT_FIELD , CT_BITFIELD = 7 , 8 , 9 , 10
@@ -10924,31 +19633,47 @@ if kind == CT_VOID then
 return { kind = "void" }
 elseif kind == CT_NUM then
 if bit . band ( entry . info , CTF_BOOL ) ~= 0 then
-return { kind = "boolean" , bits = ( entry . size or 0 ) * 8 }
+return { kind = "boolean" , bits = ( entry . size or 0 ) * 8 , size = entry . size }
 end
 if bit . band ( entry . info , CTF_FP ) ~= 0 then
-return { kind = "float" , bits = ( entry . size or 0 ) * 8 }
+return { kind = "float" , bits = ( entry . size or 0 ) * 8 , size = entry . size }
 end
-return { kind = "integer" , bits = ( entry . size or 0 ) * 8 , unsigned = bit . band ( entry . info , CTF_UNSIGNED ) ~= 0 , }
+return {
+kind = "integer" ,
+bits = ( entry . size or 0 ) * 8 ,
+size = entry . size ,
+unsigned = bit . band ( entry . info , CTF_UNSIGNED ) ~= 0 ,
+}
 elseif kind == CT_PTR then
 local _ , pointee = resolve ( refOf ( entry . info ) )
 return {
 kind = "pointer" ,
 to = decodeType ( refOf ( entry . info ) ) ,
 const = pointee and bit . band ( pointee . info , CTF_CONST ) ~= 0 or false ,
+size = entry . size ,
 }
 elseif kind == CT_STRUCT then
-return { kind = bit . band ( entry . info , CTF_UNION ) ~= 0 and "union" or "struct" , id = rid , name = entry . name , }
+return {
+kind = bit . band ( entry . info , CTF_UNION ) ~= 0 and "union" or "struct" ,
+id = rid ,
+name = entry . name ,
+size = entry . size ,
+}
 elseif kind == CT_ENUM then
 return {
 kind = "enum" ,
 name = entry . name ,
 bits = ( entry . size or 4 ) * 8 ,
+size = entry . size or 4 ,
 unsigned = bit . band ( entry . info , CTF_UNSIGNED ) ~= 0 ,
 }
 elseif kind == CT_ARRAY then
 local element = decodeType ( refOf ( entry . info ) )
-return { kind = "array" , of = element , bytes = entry . size }
+local count = nil
+if entry . size and element . size and element . size > 0 and entry . size % element . size == 0 then
+count = entry . size / element . size
+end
+return { kind = "array" , of = element , bytes = entry . size , size = entry . size , count = count }
 elseif kind == CT_FUNC then
 return decodeFunction ( entry )
 end
@@ -11127,6 +19852,7 @@ return nil , rejected [ 1 ] . reason
 end
 
 local structs , functions , enums = { } , { } , { }
+local anonymousStructs = { }
 for id = 1 , MAX_CTYPE_ID do
 local entry = info ( id )
 if entry and not before [ id ] then
@@ -11136,6 +19862,14 @@ local kind = kindOf ( entry . info )
 
 if kind == CT_ENUM then
 enums [ # enums + 1 ] = decodeEnum ( id , entry )
+elseif kind == CT_TYPEDEF and entry . name then
+local rid , target = resolve ( refOf ( entry . info ) )
+if target and kindOf ( target . info ) == CT_STRUCT and not target . name and not anonymousStructs [ rid ] then
+local declaration = decodeStruct ( rid , target )
+declaration . name = entry . name
+structs [ # structs + 1 ] = declaration
+anonymousStructs [ rid ] = true
+end
 elseif entry . name then
 if kind == CT_STRUCT then
 structs [ # structs + 1 ] = decodeStruct ( id , entry )
@@ -11364,6 +20098,15 @@ end
 return T . optional ( T . ptr ( named ) )
 end
 end
+if pointee and pointee . kind ~= "void" then
+local element = nuppType ( pointee , structs , resolver )
+if element and element ~= T . any then
+if readOnly then
+element = T . constOf ( element )
+end
+return T . optional ( T . ptr ( element ) )
+end
+end
 if readOnly then
 return T . optional ( T . constOf ( T . voidptr ) )
 end
@@ -11381,9 +20124,17 @@ return named
 end
 return T . voidptr
 elseif kind == "enum" then
-return T . int32
+local pair = INT_BY_BITS [ model . bits ]
+if not pair then
+return T . any
+end
+return model . unsigned and pair [ 2 ] or pair [ 1 ]
 elseif kind == "array" then
-return T . voidptr
+local element = nuppType ( model . of , structs , resolver )
+if element and model . count then
+return T . carray ( element , model . count )
+end
+return T . any
 end
 
 return T . any
@@ -11771,6 +20522,7 @@ local nosuspendMod = require ( "nupp.compiler.check.nosuspend" )
 local aotMod = require ( "nupp.compiler.check.aot" )
 local effectregionsMod = require ( "nupp.compiler.check.effectregions" )
 local analysis = require ( "nupp.compiler.analysis" )
+local traceSource = require ( "nupp.compiler.trace_source" )
 local narrow = require ( "nupp.compiler.check.narrow" )
 local fixedWidthCheck = require ( "nupp.compiler.check.fixed_width" )
 local calls = require ( "nupp.compiler.check.calls" )
@@ -11876,6 +20628,12 @@ end
 if isCdef and ( t . tag == "cstring" or t . tag == "voidptr" ) then
 return true
 end
+
+
+
+if isCdef and t . tag == "func" then
+return true
+end
 if t . tag == "nominal" and t . declKind == "struct" then
 return true
 end
@@ -11896,7 +20654,7 @@ local other = t . members [ 1 ] == T . nil_ and t . members [ 2 ] or t . members
 if other . tag == "ptr" then
 return true
 end
-if isCdef and ( other == T . voidptr or other == T . cstring ) then
+if isCdef and ( other == T . voidptr or other == T . cstring or other . tag == "func" ) then
 return true
 end
 return false
@@ -12136,10 +20894,90 @@ end
 
 
 
+local function couldCarryPublicCapability ( t )
+if not t or t == T . any or t == T . unknown then
+
+
+return false
+end
+if t . tag == "affine" or t . tag == "borrowed" or t . tag == "pinned" then
+return true
+elseif t . tag == "typevar" then
+return not t . bound or couldCarryPublicCapability ( t . bound )
+elseif t . tag == "union" or t . tag == "intersection" then
+for _ , member in ipairs ( t . members or { } ) do
+if couldCarryPublicCapability ( member ) then
+return true
+end
+end
+elseif t . tag == "nominal" then
+return t . affineFields ~= nil and # t . affineFields > 0 or t . fieldBorrowSources ~= nil
+elseif t . tag == "tuple" then
+for _ , member in ipairs ( t . elems or { } ) do
+if couldCarryPublicCapability ( member ) then
+return true
+end
+end
+end
+
+return false
+end
+
+local function requirePublicCapabilityContracts ( c )
+
+
+
+
+if c . result . moduleName and c . result . moduleName : match ( "^nupp%.compiler" ) then
+return
+end
+for name , exported in pairs ( c . moduleFields or { } ) do
+local signatures = exported . tag == "intersection" and exported . members or { exported }
+for _ , signature in ipairs ( signatures ) do
+if signature . tag == "func" then
+local implicitCapabilityParams = { }
+for parameter , t in ipairs ( signature . params or { } ) do
+if couldCarryPublicCapability ( t ) and signature . paramModes [ parameter ] == "plain" then
+implicitCapabilityParams [ parameter ] = true
+c . diag (
+"NUPP2610" ,
+c . moduleFieldTokens [ name ] or c . moduleReturnValue ,
+(
+"exported capability-bearing parameter #%d of %q needs an explicit mode"
+) : format ( parameter , name ) ,
+nil ,
+{ help = "write takes, borrows, exclusive, or scoped as part of the public contract" }
+)
+end
+end
+for result = 1 , # signature . rets do
+local source = signature . preservesResults and signature . preservesResults [ result ]
+if source and couldCarryPublicCapability (
+signature . params [ source ]
+) and not implicitCapabilityParams [
+source
+] and not ( signature . explicitPreserves and signature . explicitPreserves [ result ] ) then
+c . diag (
+"NUPP2610" ,
+c . moduleFieldTokens [ name ] or c . moduleReturnValue ,
+(
+"exported capability result #%d of %q must spell `preserves %s`"
+) : format ( result , name , signature . paramNames [ source ] or ( "parameter" .. tostring ( source ) ) ) ,
+nil ,
+{ help = "write preserves source on the public result type" }
+)
+end
+end
+end
+end
+end
+end
+
 local function finalizeBoundary ( c )
 if not c . moduleType then
 return
 end
+requirePublicCapabilityContracts ( c )
 
 
 if c . moduleTypeFromFields then
@@ -12185,6 +21023,37 @@ end
 return nil
 end
 
+local function localTrace ( value )
+if not value or cst . isToken ( value ) then
+return nil
+end
+local body = value . kind == "funcbody" and value or (
+value . kind == "funcExpr" or value . kind == "shortfn"
+) and value . body or nil
+if value . kind == "name" and value . token and queries then
+local known = queries . known ( value . token )
+body = known and known . body or nil
+end
+local findings = body and body . traceSummary and body . traceSummary . findings or nil
+if not findings then
+return nil
+end
+local stableFindings = { }
+for _ , finding in ipairs ( findings ) do
+stableFindings [
+# stableFindings + 1
+] = {
+reason = finding . reason ,
+class = finding . class ,
+message = finding . message ,
+help = finding . help ,
+callPath = finding . callPath ,
+}
+end
+
+return stableFindings
+end
+
 local function imported ( value )
 local exact = value and not cst . isToken ( value ) and value . exactCallExport or nil
 if not exact and value and not cst . isToken (
@@ -12202,7 +21071,8 @@ end
 local function publish ( member , value )
 local summary = localSummary ( value )
 local source = not summary and imported ( value ) or nil
-if summary or source then
+local traceFindings = localTrace ( value ) or source and source . traceFindings
+if summary or source or traceFindings then
 local noAllocate , noRaise
 if source then
 noAllocate , noRaise = source . noAllocate , source . noRaise
@@ -12218,6 +21088,10 @@ identity = source and source . identity or (
 ) ,
 noAllocate = noAllocate ,
 noRaise = noRaise ,
+traceFindings = traceFindings ,
+traceProfileId = source and source . traceProfileId or require ( "nupp._trace" ) . profile ( ) . id ,
+reasonCatalogId = source and source . reasonCatalogId or require ( "nupp._trace" ) . CATALOG_ID ,
+reasonCatalogVersion = source and source . reasonCatalogVersion or require ( "nupp._trace" ) . CATALOG_VERSION ,
 }
 end
 end
@@ -12786,7 +21660,11 @@ entry . definition and entry . definition . token ,
 .. "dropped, returned, or released with unsafe release"
 ) : format ( name )
 )
-elseif not entry . ownershipOrigin and state . retained and not state . moved then
+elseif not entry . ownershipOrigin and c . own . capabilityFacts (
+state ,
+nil ,
+false
+) . retention and not state . moved then
 c . diag (
 "NUPP2603" ,
 entry . definition and entry . definition . token ,
@@ -13310,8 +22188,8 @@ end
 return discarded
 end
 for j = first , # pack . head do
-local state = at and at . returnOwnershipStates and at . returnOwnershipStates [ j ]
-if affineType ( pack . head [ j ] ) and not ( state and state . ownershipOrigin ) then
+local facts = at and c . own . capabilityFacts ( at , j , false ) or nil
+if affineType ( pack . head [ j ] ) and not ( facts and facts . origin ) then
 discarded = true
 end
 end
@@ -13894,21 +22772,6 @@ end
 for _ , block in ipairs ( result . root . blocks ) do
 c . checkBlock ( block , true )
 end
-for _ , hazard in ipairs ( c . jitHazards ) do
-local body = hazard . body
-local definition = body and body . jitDefinition or nil
-if not hazard . suppressed and not (
-body and body . jitDisabled
-) and not (
-definition and definition . jitDisabled
-) and not (
-hazard . disabledBody and hazard . disabledBody . jitDisabled
-) and not ( hazard . disabledDefinition and hazard . disabledDefinition . jitDisabled ) then
-c . diag ( body and body . jitRequired and "NUPP2707" or hazard . code , hazard . at , hazard . message , nil , {
-help = hazard . help
-} )
-end
-end
 c . derives . finalize ( )
 auditScope ( c . rootScope )
 
@@ -13951,6 +22814,23 @@ local facts = analysis . run ( result , c )
 
 
 local effectQueries = analysis . queries ( facts )
+local needsTrace = opts and opts . traceInspection or # c . jitHazards > 0
+if not needsTrace then
+for _ , info in ipairs ( facts . functions or { } ) do
+if info . body and info . body . jitRequired then
+needsTrace = true
+break
+end
+end
+end
+if needsTrace and effectQueries then
+traceSource . run (
+result ,
+c ,
+facts ,
+effectQueries
+)
+end
 local function cleanupNonRaising ( cleanup )
 if cleanup . kind == "field" then
 return cleanupNonRaising ( cleanup . cleanup )
@@ -14645,11 +23525,14 @@ end
 
 
 
-function ops . body ( node , simdRequired )
+function ops . body ( node )
 if node == nil or cst . isToken ( node ) then
 return
 end
-if simdRequired then
+
+
+
+
 local body = ( node ) . body
 local loops = 0
 for _ , statement in ipairs ( body and body . stats or { } ) do
@@ -14657,14 +23540,7 @@ if statement . kind == "fornumStmt" then
 loops = loops + 1
 end
 end
-if loops ~= 1 then
-c . diag (
-"NUPP2903" ,
-cst . firstToken ( node ) or node ,
-"`@aot(simd = true)` needs one top-level numeric map loop; found " .. tostring ( loops )
-)
-end
-end
+( node ) . aotMapLoop = loops == 1
 local function walk ( current )
 if current == nil or cst . isToken ( current ) then
 return
@@ -14787,10 +23663,13 @@ end
 
 c . checkMetatableLiteral ( initializers [ j ] , init , ann )
 if ownershipKind ( init ) and ownershipKind ( init ) ~= ownershipKind ( ann ) then
+local code = ann == T . any and "NUPP2611" or "NUPP2603"
 c . diag (
-"NUPP2603" ,
+code ,
 initializers [ j ] or stat ,
-( ownershipKind ( init ) ) .. " value needs a matching ownership annotation"
+ann == T . any and "a live capability cannot be erased into any" or (
+ownershipKind ( init )
+) .. " value needs a matching ownership annotation"
 )
 end
 end
@@ -14926,27 +23805,24 @@ end
 if boundEntry and initNode and initNode . coroutineStatusName then
 boundEntry . coroutineStatusName = initNode . coroutineStatusName
 end
-local returnBorrowOwners = nil
+local returnRoots = nil
 local returnExclusiveBorrow = false
 local returnRegionPath = nil
 local returnPartitionFields = nil
-local returnOwnershipState = nil
 local exprCount = # initializers
 local expandedCall = exprCount > 0 and initializers [ exprCount ] or nil
-if expandedCall and expandedCall . returnExclusiveBorrows and j >= exprCount then
-returnExclusiveBorrow = expandedCall . returnExclusiveBorrows [ j - exprCount + 1 ] or false
-end
-if expandedCall and expandedCall . returnRegionPaths and j >= exprCount then
-returnRegionPath = expandedCall . returnRegionPaths [ j - exprCount + 1 ]
+local returnFacts = expandedCall and j >= exprCount and c . own . capabilityFacts (
+expandedCall ,
+j - exprCount + 1 ,
+false
+) or nil
+if returnFacts then
+returnRoots = returnFacts . roots
+returnExclusiveBorrow = returnFacts . exclusive or false
+returnRegionPath = returnFacts . regionPath
 end
 if expandedCall and expandedCall . returnPartitionFields and j >= exprCount then
 returnPartitionFields = expandedCall . returnPartitionFields [ j - exprCount + 1 ]
-end
-if expandedCall and expandedCall . returnBorrowOwners and j >= exprCount then
-returnBorrowOwners = expandedCall . returnBorrowOwners [ j - exprCount + 1 ]
-end
-if expandedCall and expandedCall . returnOwnershipStates and j >= exprCount then
-returnOwnershipState = expandedCall . returnOwnershipStates [ j - exprCount + 1 ]
 end
 if boundEntry then
 boundEntry . partitionFields = returnPartitionFields or ( initNode and initNode . partitionFields ) or nil
@@ -15060,6 +23936,12 @@ boundEntry . aliasPath = pathKey ( initNode )
 end
 if boundEntry and initNode and not ann and initNode . kind == "name" and initNode . token then
 local sourceEntry = c . lookupEntry ( initNode . token . text )
+if sourceEntry and sourceEntry . resourceCapability then
+
+
+
+boundEntry . resourceCapability = sourceEntry . resourceCapability
+end
 if sourceEntry and sourceEntry . packCorrelation then
 boundEntry . packCorrelation = sourceEntry . packCorrelation
 boundEntry . packCorrelationIndex = sourceEntry . packCorrelationIndex
@@ -15074,84 +23956,103 @@ if boundEntry and ( ownershipKind ( bound ) == "affine" or ownershipKind ( bound
 boundEntry . moved = true
 end
 local boundKind = ownershipKind ( bound )
-if boundEntry and returnOwnershipState then
-boundEntry . retained = returnOwnershipState . retained
-boundEntry . retentionIdentity = returnOwnershipState . ownershipOrigin
+if boundEntry and returnFacts and returnFacts . origin then
+c . own . capabilityFacts ( boundEntry ) . retention = returnFacts . retention
 end
 if boundEntry and expandedCall and expandedCall . resourceCapability and j == exprCount then
 boundEntry . resourceCapability = expandedCall . resourceCapability
 end
 if boundEntry and returnRegionPath then
-local regionRoot = expandedCall
-and expandedCall . regionRoot
-or returnBorrowOwners
-and returnBorrowOwners [
-1
-]
-boundEntry . regionRoot = regionRoot
-boundEntry . regionPath = returnRegionPath
+local regionRoot = returnFacts and returnFacts . regionRoot or returnRoots and returnRoots [ 1 ]
+local boundFacts = c . own . capabilityFacts ( boundEntry )
+boundFacts . regionRoot = regionRoot
+boundFacts . regionPath = returnRegionPath
 if regionRoot then
 regionRoot . activeRegions = regionRoot . activeRegions or { }
 regionRoot . activeRegions [ returnRegionPath ] = ( regionRoot . activeRegions [ returnRegionPath ] or 0 ) + 1
 end
 elseif boundEntry and initNode then
 local regionRoot , regionPath = c . regionOf ( initNode )
-if regionRoot and regionPath and regionPath ~= "" then
-boundEntry . regionRoot = regionRoot
-boundEntry . regionPath = regionPath
+local initFacts = c . own . capabilityFacts ( initNode , nil , false )
+local carriesRegion = boundKind ~= nil or initFacts . exclusive or initFacts . roots ~= nil
+if carriesRegion and regionRoot and regionPath and regionPath ~= "" then
+local boundFacts = c . own . capabilityFacts ( boundEntry )
+boundFacts . regionRoot = regionRoot
+boundFacts . regionPath = regionPath
 regionRoot . activeRegions = regionRoot . activeRegions or { }
 regionRoot . activeRegions [ regionPath ] = ( regionRoot . activeRegions [ regionPath ] or 0 ) + 1
-if initNode . regionExclusive then
+if initFacts . exclusive then
 returnExclusiveBorrow = true
 end
 end
 end
 if boundEntry and (
 boundKind == "borrowed" or boundKind == "affine"
-) and returnBorrowOwners and # returnBorrowOwners == 1 then
-boundEntry . borrowOwner = returnBorrowOwners [ 1 ]
-returnBorrowOwners [ 1 ] . activeBorrows = ( returnBorrowOwners [ 1 ] . activeBorrows or 0 ) + 1
+) and returnRoots and # returnRoots == 1 then
+local boundFacts = c . own . capabilityFacts ( boundEntry )
+boundFacts . roots = { returnRoots [ 1 ] }
+returnRoots [ 1 ] . activeBorrows = ( returnRoots [ 1 ] . activeBorrows or 0 ) + 1
+returnRoots [ 1 ] . activeBorrowSites = returnRoots [ 1 ] . activeBorrowSites or { }
+returnRoots [ 1 ] . activeBorrowSites [ boundEntry ] = nameTok
 if returnExclusiveBorrow then
-boundEntry . exclusiveBorrow = true
-returnBorrowOwners [
-1
-] . activeExclusiveBorrows = ( returnBorrowOwners [ 1 ] . activeExclusiveBorrows or 0 ) + 1
+boundFacts . exclusive = true
+returnRoots [ 1 ] . activeExclusiveBorrows = ( returnRoots [ 1 ] . activeExclusiveBorrows or 0 ) + 1
 end
 elseif boundEntry and (
 boundKind == "borrowed" or boundKind == "affine"
-) and initNode and initNode . borrowOwner then
-boundEntry . borrowOwner = initNode . borrowOwner
-initNode . borrowOwner . activeBorrows = ( initNode . borrowOwner . activeBorrows or 0 ) + 1
+) and initNode and c . own . capabilityFacts (
+initNode ,
+nil ,
+false
+) . roots and # c . own . capabilityFacts ( initNode , nil , false ) . roots == 1 then
+local owner = c . own . capabilityFacts ( initNode , nil , false ) . roots [ 1 ]
+local boundFacts = c . own . capabilityFacts ( boundEntry )
+boundFacts . roots = { owner }
+owner . activeBorrows = ( owner . activeBorrows or 0 ) + 1
+owner . activeBorrowSites = owner . activeBorrowSites or { }
+owner . activeBorrowSites [ boundEntry ] = nameTok
 if returnExclusiveBorrow then
-boundEntry . exclusiveBorrow = true
-initNode . borrowOwner . activeExclusiveBorrows = ( initNode . borrowOwner . activeExclusiveBorrows or 0 ) + 1
+boundFacts . exclusive = true
+owner . activeExclusiveBorrows = ( owner . activeExclusiveBorrows or 0 ) + 1
 end
 end
 if boundEntry and (
 boundKind == "borrowed" or boundKind == "affine"
-) and returnBorrowOwners and # returnBorrowOwners > 1 then
-boundEntry . borrowOwners = returnBorrowOwners
-for _ , owner in ipairs ( returnBorrowOwners ) do
+) and returnRoots and # returnRoots > 1 then
+local boundFacts = c . own . capabilityFacts ( boundEntry )
+boundFacts . roots = returnRoots
+for _ , owner in ipairs ( returnRoots ) do
 owner . activeBorrows = ( owner . activeBorrows or 0 ) + 1
+owner . activeBorrowSites = owner . activeBorrowSites or { }
+owner . activeBorrowSites [ boundEntry ] = nameTok
 if returnExclusiveBorrow then
 owner . activeExclusiveBorrows = ( owner . activeExclusiveBorrows or 0 ) + 1
 end
 end
-boundEntry . exclusiveBorrow = returnExclusiveBorrow or nil
+boundFacts . exclusive = returnExclusiveBorrow or nil
 elseif boundEntry and (
 boundKind == "borrowed" or boundKind == "affine"
-) and initNode and initNode . borrowOwners then
-boundEntry . borrowOwners = initNode . borrowOwners
-for _ , owner in ipairs ( initNode . borrowOwners ) do
+) and initNode and c . own . capabilityFacts (
+initNode ,
+nil ,
+false
+) . roots and # c . own . capabilityFacts ( initNode , nil , false ) . roots > 1 then
+local initRoots = c . own . capabilityFacts ( initNode , nil , false ) . roots
+local boundFacts = c . own . capabilityFacts ( boundEntry )
+boundFacts . roots = initRoots
+for _ , owner in ipairs ( initRoots ) do
 owner . activeBorrows = ( owner . activeBorrows or 0 ) + 1
+owner . activeBorrowSites = owner . activeBorrowSites or { }
+owner . activeBorrowSites [ boundEntry ] = nameTok
 if returnExclusiveBorrow then
 owner . activeExclusiveBorrows = ( owner . activeExclusiveBorrows or 0 ) + 1
 end
 end
-boundEntry . exclusiveBorrow = returnExclusiveBorrow or nil
+boundFacts . exclusive = returnExclusiveBorrow or nil
 end
-if boundEntry and boundEntry . regionRoot and boundEntry . regionPath and boundEntry . exclusiveBorrow then
-local root , path = boundEntry . regionRoot , boundEntry . regionPath
+local boundFacts = boundEntry and c . own . capabilityFacts ( boundEntry , nil , false ) or nil
+if boundFacts and boundFacts . regionRoot and boundFacts . regionPath and boundFacts . exclusive then
+local root , path = boundFacts . regionRoot , boundFacts . regionPath
 root . activeExclusiveRegions = root . activeExclusiveRegions or { }
 root . activeExclusiveRegions [ path ] = ( root . activeExclusiveRegions [ path ] or 0 ) + 1
 end
@@ -15335,7 +24236,15 @@ if entry and et and ( ownershipKind ( et ) == "affine" or ownershipKind ( et ) =
 
 local incomingKind = ownershipKind ( et )
 if entry . ann and ownershipKind ( entry . t ) ~= incomingKind then
-c . diag ( "NUPP2603" , written or stat , incomingKind .. " assignment needs a matching destination" )
+local declared = entry . decl or entry . t
+c . diag (
+declared == T . any and "NUPP2611" or "NUPP2603" ,
+written or stat ,
+declared == T . any
+and "a live capability cannot be erased into any"
+or incomingKind
+.. " assignment needs a matching destination"
+)
 end
 if entry . ownership == incomingKind and not entryState . moved then
 c . diag ( "NUPP2602" , target , ( "assignment overwrites live affine value %q" ) : format ( targetName ) )
@@ -15349,7 +24258,7 @@ end
 entry . t , entry . ownership = et , incomingKind
 entryState . t , entryState . ownership , entryState . moved = et , incomingKind , false
 elseif et and ownershipKind ( et ) == "borrowed" and written then
-c . diag ( "NUPP2603" , written , "borrowed value cannot escape through assignment" )
+c . diag ( "NUPP2608" , written , "borrowed value cannot escape through assignment" )
 end
 if entry then
 c . fixedWidth . setBinding ( entry , written , fixedResultIndex )
@@ -15783,6 +24692,74 @@ end
 
 
 
+
+
+
+
+local function soaLayoutSpec ( c , subject , at )
+if subject . tag ~= "nominal" or subject . declKind ~= "struct" then
+c . diag ( "NUPP2403" , at , "SoA storage requires a reified struct type" , nil , {
+help = "pass ffi.typeof<Struct>() for a struct whose fields have fixed C storage"
+} )
+return nil
+end
+
+local owner = subject
+local function expand ( t )
+if not t then
+return nil
+end
+if t . tag == "nominal" and t . declKind == "struct" then
+local inner = { }
+for _ , name in ipairs ( t . fieldOrder or { } ) do
+local one = expand ( t . byname [ name ] )
+if not one then
+return nil
+end
+inner [ # inner + 1 ] = name .. ":" .. one
+end
+return "{" .. table . concat ( inner , "," ) .. "}"
+end
+
+return T . cName ( t )
+end
+
+local parts , nested , printed = { } , { } , { }
+for _ , name in ipairs ( owner . fieldOrder or { } ) do
+local fieldType = owner . byname and owner . byname [ name ] or nil
+local definition = owner . fieldDefs and owner . fieldDefs [ name ] or nil
+if definition and definition . bitWidth then
+c . diag ( "NUPP2403" , definition , ( "SoA field %q is a bitfield and cannot form a column" ) : format ( name ) )
+return nil
+end
+local spelling = fieldType and T . cName ( fieldType ) or nil
+local elementOf = fieldType and fieldType . tag == "carray" and fieldType . count and fieldType . elem or nil
+local byValue = fieldType and (
+(
+fieldType . tag == "nominal" and fieldType . declKind == "struct"
+) or ( elementOf and elementOf . tag == "nominal" and elementOf . declKind == "struct" )
+)
+if not spelling then
+c . diag (
+"NUPP2403" ,
+definition or at ,
+( "SoA field %q of %s has no fixed C storage type" ) : format ( name , owner . name )
+)
+return nil
+end
+parts [ # parts + 1 ] = name .. ":" .. ( byValue and ( "$" .. spelling ) or spelling )
+printed [ # printed + 1 ] = name .. ":" .. ( expand ( fieldType ) or spelling )
+if byValue then
+nested [ # nested + 1 ] = elementOf and ( elementOf ) . name or spelling
+end
+end
+if # parts == 0 then
+c . diag ( "NUPP2403" , at , ( "%s declares no stored fields" ) : format ( owner . name ) )
+return nil
+end
+
+return { name = owner . name , spec = table . concat ( parts , "," ) , printed = table . concat ( printed , "," ) , nested = nested , }
+end
 
 
 
@@ -16222,7 +25199,7 @@ if # args ~= 1 or c . ownershipKind ( valueT ) ~= "affine" then
 c . diag ( "NUPP2602" , node , "borrow expects one live owned value" )
 end
 node . ownershipIntrinsic = "borrow"
-node . borrowOwner = c . borrowRoot ( ( c . ownershipEntry ( args [ 1 ] ) ) )
+c . own . capabilityFacts ( node ) . roots = { c . borrowRoot ( ( c . ownershipEntry ( args [ 1 ] ) ) ) }
 return T . borrowed ( rawType ( valueT ) )
 elseif intrinsic == "borrowFrom" then
 local valueT = args [ 1 ] and c . infer ( args [ 1 ] ) or T . any
@@ -16237,7 +25214,7 @@ if c . unsafeDepth == 0 then
 c . diag ( "NUPP2604" , node , "borrowFrom requires an unsafe do block" )
 end
 node . ownershipIntrinsic = "borrowFrom"
-node . borrowOwner = c . borrowRoot ( source )
+c . own . capabilityFacts ( node ) . roots = { c . borrowRoot ( source ) }
 return T . borrowed ( rawType ( valueT ) )
 elseif intrinsic == "partition" then
 if args [ 1 ] then
@@ -16264,15 +25241,61 @@ if c . unsafeDepth == 0 then
 c . diag ( "NUPP2604" , node , "partition requires an unsafe do block" )
 end
 node . ownershipIntrinsic = "partition"
-node . regionRoot = root or c . borrowRoot ( parent )
-node . returnBorrowOwners = { [ 1 ] = { parent } , [ 2 ] = { parent } }
-node . returnExclusiveBorrows = { [ 1 ] = true , [ 2 ] = true }
-node . returnRegionPaths = { [ 1 ] = parentPath .. "L" , [ 2 ] = parentPath .. "R" }
+local partitionRoot = root or c . borrowRoot ( parent )
+local leftFacts = c . own . capabilityFacts ( node , 1 )
+leftFacts . roots = { parent }
+leftFacts . exclusive = true
+leftFacts . regionRoot = partitionRoot
+leftFacts . regionPath = T . regionPartition ( parentPath , "left" )
+local rightFacts = c . own . capabilityFacts ( node , 2 )
+rightFacts . roots = { parent }
+rightFacts . exclusive = true
+rightFacts . regionRoot = partitionRoot
+rightFacts . regionPath = T . regionPartition ( parentPath , "right" )
 local left = T . borrowed ( rawType ( leftT ) )
 local right = T . borrowed ( rawType ( rightT ) )
 node . valuePack = T . pack ( { left , right } )
 c . lastCallRets = { left , right }
 return left
+elseif intrinsic == "region" then
+if args [ 1 ] then
+c . infer ( args [ 1 ] )
+end
+local childT = args [ 2 ] and c . infer ( args [ 2 ] ) or T . any
+local parent = args [ 1 ] and c . ownershipEntry ( args [ 1 ] ) or nil
+local root , parentPath = args [ 1 ] and c . regionOf ( args [ 1 ] ) or nil , ""
+if root then
+local _ , foundPath = c . regionOf ( args [ 1 ] )
+parentPath = foundPath or ""
+end
+local firstT = args [ 3 ] and c . infer ( args [ 3 ] ) or nil
+local lastT = args [ 4 ] and c . infer ( args [ 4 ] ) or nil
+local first = firstT and firstT . tag == "literal" and type (
+firstT . constant
+) == "number" and firstT . constant % 1 == 0 and firstT . constant or nil
+local last = lastT and lastT . tag == "literal" and type (
+lastT . constant
+) == "number" and lastT . constant % 1 == 0 and lastT . constant or nil
+if # args ~= 4 or not parent then
+c . diag ( "NUPP2602" , node , "region expects a named parent, child, first index, and last index" )
+elseif c . ownershipKind ( childT ) then
+c . diag ( "NUPP2602" , node , "region child must not already carry ownership" )
+elseif first and last and last < first - 1 then
+c . diag ( "NUPP2602" , node , "region range ends before it begins" )
+end
+if c . unsafeDepth == 0 then
+c . diag ( "NUPP2604" , node , "region requires an unsafe do block after runtime bounds validation" )
+end
+node . ownershipIntrinsic = "region"
+local regionFacts = c . own . capabilityFacts ( node , 1 )
+regionFacts . roots = { parent }
+regionFacts . exclusive = true
+regionFacts . regionRoot = root or c . borrowRoot ( parent )
+regionFacts . regionPath = T . regionRange ( parentPath , first , last )
+local child = T . borrowed ( rawType ( childT ) )
+node . valuePack = T . pack ( { child } )
+c . lastCallRets = { child }
+return child
 elseif intrinsic == "pin" then
 local pointerT = args [ 1 ] and c . infer ( args [ 1 ] ) or T . any
 if args [ 2 ] then
@@ -16282,7 +25305,8 @@ if # args ~= 2 or not c . pointerShaped ( pointerT ) then
 c . diag ( "NUPP2602" , node , "pin expects a pointer and its managed anchor" )
 end
 if c . unsafeDepth == 0 then
-local pointerOwner = args [ 1 ] and args [ 1 ] . borrowOwner
+local pointerRoots = args [ 1 ] and c . own . capabilityFacts ( args [ 1 ] , nil , false ) . roots
+local pointerOwner = pointerRoots and pointerRoots [ 1 ]
 local anchorEntry = args [ 2 ] and c . ownershipEntry ( args [ 2 ] )
 if c . ownershipKind ( pointerT ) ~= "borrowed" or not pointerOwner or pointerOwner ~= anchorEntry then
 c . diag (
@@ -16966,6 +25990,92 @@ first , rets , pack = matcher , { matcher } , T . pack ( { matcher } )
 end
 end
 end
+local dynamicExport = node . kind == "call" and callee and callee . exactCallExport or nil
+if not dynamicExport
+and node . kind == "call"
+and callee
+and callee . kind == "dotIndex"
+and callee . obj
+and callee . obj . kind == "name"
+and callee . obj . token
+and callee . name
+then
+local holder = c . lookupEntry ( callee . obj . token . text )
+if holder and holder . requiredModule == "nupp.dynamic" then
+dynamicExport = { module = "nupp.dynamic" , member = callee . name . text , }
+end
+end
+local soaExport = node . kind == "call" and callee and callee . exactCallExport or nil
+if soaExport and soaExport . module == "nupp.soa" and (
+soaExport . member == "allocate" or soaExport . member == "layoutof"
+) then
+local witness = argExprs [ 1 ] and rawType ( c . infer ( argExprs [ 1 ] ) ) or nil
+local subject = witness and witness . tag == "ctype" and witness . of or nil
+if not subject then
+c . diag ( "NUPP2403" , argExprs [ 1 ] or node , "SoA storage needs a concrete ctype witness" )
+else
+local spec = soaLayoutSpec ( c , subject , argExprs [ 1 ] or node )
+if spec then
+node . soaLayout = spec
+node . soaOperation = soaExport . member
+end
+end
+end
+if dynamicExport and dynamicExport . module == "nupp.dynamic" then
+local source = argExprs [ 1 ]
+local entry = source and c . ownershipEntry ( source ) or nil
+entry = c . ownershipState ( entry )
+if dynamicExport . member == "erase" then
+if entry and entry . resourceCapability then
+node . resourceCapability = entry . resourceCapability
+end
+elseif dynamicExport . member == "recover" and entry and entry . resourceCapability then
+local capabilityType = entry . resourceCapability
+local expected = node . argumentPack and T . packAt ( node . argumentPack , 2 ) or nil
+local requested = expected and expected . tag == "typeobject" and expected . of or nil
+if requested and requested . id ~= rawType ( capabilityType ) . id then
+local fix = c . edits . typeFix ( argExprs [ 2 ] , T . tostring ( rawType ( capabilityType ) ) )
+local related = entry . definition and c . related (
+entry . definition ,
+"erased handle policy was established here"
+) or nil
+c . diag (
+"NUPP2613" ,
+argExprs [ 2 ] or node ,
+"dynamic handle recovery requests a different type or cleanup policy" ,
+fix and { fix } or nil ,
+{
+help = "recover the representation recorded by the handle" ,
+related = related and { related } or nil ,
+}
+)
+else
+local capability = c . capabilityOf ( capabilityType )
+local policy = { T . tostring ( capabilityType ) }
+for _ , cleanup in ipairs ( T . capabilityCleanups ( capability ) ) do
+policy [ # policy + 1 ] = cleanup . id
+end
+node . dynamicRecoverPolicy = table . concat ( policy , "|" )
+node . resourceCapability = capabilityType
+end
+end
+end
+
+
+
+local erasedResult = rawType ( first )
+local erasedOrigin = erasedResult . tag == "nominal" and ( erasedResult . origin or erasedResult ) or nil
+if erasedOrigin
+and erasedOrigin . tag == "nominal"
+and erasedOrigin . moduleName == "nupp.dynamic"
+and erasedOrigin . name == "ErasedHandle"
+and not node . resourceCapability
+then
+local source = argExprs [ 1 ]
+local entry = source and c . ownershipEntry ( source ) or nil
+entry = c . ownershipState ( entry )
+node . resourceCapability = entry and entry . resourceCapability or nil
+end
 if node . kind == "safeCall" then
 local calledPack = pack or ( rets and T . pack ( rets ) or T . pack ( { } , { kind = "unknown" , type = T . any } ) )
 pack = T . packUnion ( { calledPack , T . pack ( { T . nil_ } ) } )
@@ -17038,6 +26148,20 @@ member . additionalDefinitions = fieldDefs
 
 local methodType = callable and specializeReceiver ( mt , ot ) or mt
 local nominal = rawReceiver . tag == "nominal" and rawReceiver or nil
+if not nominal and rawReceiver . tag == "intersection" then
+for _ , candidate in ipairs ( rawReceiver . members ) do
+if candidate . tag == "nominal" then
+local candidateNominal = candidate
+local candidateOrigin = ( candidateNominal . origin or candidateNominal )
+if (
+candidateOrigin . moduleName or candidateNominal . moduleName or candidateOrigin . sealedModule
+) == "nupp.soa" and candidateOrigin . name == "WriteSpan" then
+nominal = candidateNominal
+break
+end
+end
+end
+end
 local origin = nominal and ( ( nominal . origin or nominal ) ) or nil
 local spanElement = nil
 if nominal and origin and origin . moduleName == "nupp.span" and nominal . typeArgs then
@@ -17058,6 +26182,73 @@ local methodArgs = node . args and node . args . kind == "args" and ( node . arg
 for _ , argument in ipairs ( methodArgs ) do
 if argument . kind == "namedArg" or argument . kind == "pluckArg" then
 positional = false
+end
+end
+if origin and (
+origin . moduleName or ( nominal and nominal . moduleName ) or origin . sealedModule
+) == "nupp.soa" and ( origin . name == "Span" or origin . name == "WriteSpan" ) and member . text == "field" then
+local fieldArgument = methodArgs [ 1 ]
+local fieldName = literalString ( fieldArgument )
+local element = nominal and nominal . typeArgs and nominal . typeArgs [ 1 ] or nil
+local ordinal = nil
+if fieldName and element and element . tag == "nominal" then
+for position , name in ipairs ( element . fieldOrder or { } ) do
+if name == fieldName then
+ordinal = position
+break
+end
+end
+end
+if not fieldName then
+c . diag ( "NUPP2403" , fieldArgument or node , "SoA field projection requires a string literal" , nil , {
+help = "name one stored struct field so the compiler can select its typed column"
+} )
+elseif not ordinal then
+c . diag (
+"NUPP2403" ,
+fieldArgument or node ,
+(
+"%s has no stored SoA field %q"
+) : format ( element and T . tostring ( element ) or "the element type" , fieldName )
+)
+else
+local resolvedName = fieldName
+local fieldType = c . fieldType ( element , resolvedName )
+node . soaFieldProjection = {
+name = resolvedName ,
+ordinal = ordinal ,
+writable = origin . name == "WriteSpan" ,
+}
+local definition = element and element . tag == "nominal" and element . fieldDefs and element . fieldDefs [
+resolvedName
+] or nil
+local token = fieldArgument and fieldArgument . kind == "string" and fieldArgument . token or nil
+if token then
+c . markToken ( token , definition , fieldType , "property" )
+token . soaColumn = {
+identity = ( element ) . name .. "." .. resolvedName ,
+ordinal = ordinal ,
+access = origin . name == "WriteSpan" and "read-write" or "read-only" ,
+}
+end
+local exports = c . env and c . env . resolveModuleExports and c . env . resolveModuleExports (
+c . env ,
+"nupp.span"
+) or nil
+local exported = exports and exports . types and exports . types [
+origin . name == "WriteSpan" and "Writable" or "Span"
+] or nil
+local projected = nil
+if exported and exported . tag == "genericAlias" and exported . typeParams [ 1 ] then
+projected = generics . materialize ( exported . body , { [ exported . typeParams [ 1 ] ] = fieldType } )
+elseif exported and exported . tag == "nominal" and exported . typeParams and exported . typeParams [
+1
+] then
+projected = generics . instantiate ( exported , { [ exported . typeParams [ 1 ] ] = fieldType } )
+end
+if projected then
+first , rets , pack = projected , { projected } , T . pack ( { projected } )
+end
 end
 end
 if positional and not optional and member . text == "format" and literal and literal . kind == "string" then
@@ -17090,7 +26281,55 @@ ot ,
 member . text ,
 node . argumentPack and T . packAt ( node . argumentPack , 2 ) or nil
 )
-if owner . tag == "nominal" and owner . resourceSet and member . text == "adopt" then
+if owner . tag == "nominal" and owner . dynamicStore and member . text == "put" then
+local adopted = node . argumentPack and T . packAt ( node . argumentPack , 1 ) or nil
+local actualArgs = node . args and node . args . kind == "args" and node . args . exprs or { }
+local entry = actualArgs [ 1 ] and c . ownershipEntry ( actualArgs [ 1 ] ) or nil
+local capability = adopted and c . capabilityOf ( adopted , entry ) or nil
+local selfContained = capability and T . capabilityHasMovable (
+capability
+) and not T . capabilityTransferOnly (
+capability
+) and # capability . loans == 0 and # capability . anchors == 0 and # capability . retentions == 0
+local cleanups = capability and T . capabilityCleanups ( capability ) or { }
+if selfContained and # cleanups > 0 then
+local policy = { T . tostring ( adopted ) }
+for _ , cleanup in ipairs ( cleanups ) do
+policy [ # policy + 1 ] = cleanup . id
+end
+node . dynamicPutCleanups = cleanups
+node . dynamicTypePolicy = table . concat ( policy , "|" )
+node . resourceCapability = adopted
+else
+local related = entry and entry . definition and c . related (
+entry . definition ,
+"value supplied to the dynamic store is declared here"
+) or nil
+c . diag (
+"NUPP2612" ,
+actualArgs [ 1 ] or node ,
+"dynamic.Store.put requires a self-contained capability with an exact cleanup policy" ,
+nil ,
+{
+help = "remove borrows, pins, foreign retention, or transfer-only leaves before enrolling the value" ,
+related = related and { related } or nil ,
+}
+)
+end
+elseif owner . tag == "nominal" and owner . dynamicStore and member . text == "take" then
+local actualArgs = node . args and node . args . kind == "args" and node . args . exprs or { }
+local entry = actualArgs [ 1 ] and c . ownershipEntry ( actualArgs [ 1 ] ) or nil
+entry = c . ownershipState ( entry )
+local capability = entry and entry . resourceCapability or nil
+if capability then
+local payload = T . optional ( rawType ( capability ) )
+local returned = T . withOwnershipPayload ( capability , payload )
+first = returned
+rets = { returned , rets and rets [ 2 ] or T . any }
+pack = T . pack ( rets )
+node . resourceCapability = capability
+end
+elseif owner . tag == "nominal" and owner . resourceSet and member . text == "adopt" then
 local adopted = node . argumentPack and T . packAt ( node . argumentPack , 1 ) or nil
 local cleanups = adopted and adopted . tag == "affine" and adopted . cleanups or nil
 local actualArgs = node . args and node . args . kind == "args" and node . args . exprs or { }
@@ -17160,7 +26399,11 @@ end
 elseif receiverMode == "exclusive" then
 local entry , nameNode = c . ownershipEntry ( receiver )
 entry = c . ownershipState ( entry )
+local entryFacts = entry and c . own . capabilityFacts ( entry , nil , false ) or nil
 local regionRoot , regionPath = c . regionOf ( receiver )
+if node . soaFieldProjection then
+regionPath = T . regionField ( regionPath , node . soaFieldProjection . name )
+end
 local roots = entry and { entry } or c . own . provenanceOwners ( receiver )
 if # roots == 0 then
 c . diag ( "NUPP2602" , receiver , "an exclusive receiver requires a named or rooted value" )
@@ -17171,8 +26414,9 @@ if regionRoot and regionPath and regionPath ~= "" then
 blocked = false
 for activePath , count in pairs ( regionRoot . activeRegions or { } ) do
 local own = entry
-and entry . regionRoot == regionRoot
-and entry . regionPath == regionPath
+and entryFacts
+and entryFacts . regionRoot == regionRoot
+and entryFacts . regionPath == regionPath
 and 1
 or 0
 if (
@@ -17181,7 +26425,7 @@ activePath == regionPath and count > own
 activePath ~= regionPath and c . regionsOverlap (
 activePath ,
 regionPath
-) and activePath : sub ( 1 , # regionPath ) == regionPath
+) and not c . regionContains ( activePath , regionPath )
 ) then
 blocked = true
 break
@@ -17190,27 +26434,32 @@ end
 end
 if blocked then
 c . diag (
-"NUPP2602" ,
+"NUPP2607" ,
 nameNode or receiver ,
-"an exclusive receiver cannot invalidate a value while a derived borrow is live"
+"an exclusive receiver cannot invalidate a value while a derived borrow is live" ,
+nil ,
+c . own . conflictDetails ( regionRoot or root , regionPath )
 )
 break
 end
 end
 end
-node . returnExclusiveBorrows = { [ 1 ] = true }
-if regionRoot and regionPath and regionPath ~= "" then
-node . regionRoot = regionRoot
-node . regionPath = regionPath
-node . regionExclusive = true
 if c . ownershipKind ( first ) then
-node . returnRegionPaths = { [ 1 ] = regionPath }
+local resultFacts = c . own . capabilityFacts ( node , 1 )
+resultFacts . exclusive = true
+if regionRoot and regionPath and regionPath ~= "" then
+resultFacts . regionRoot = regionRoot
+resultFacts . regionPath = regionPath
 end
 end
 elseif receiverMode == "borrows" then
 local entry , nameNode = c . ownershipEntry ( receiver )
 entry = c . ownershipState ( entry )
+local entryFacts = entry and c . own . capabilityFacts ( entry , nil , false ) or nil
 local regionRoot , regionPath = c . regionOf ( receiver )
+if node . soaFieldProjection then
+regionPath = T . regionField ( regionPath , node . soaFieldProjection . name )
+end
 local roots = entry and { entry } or c . own . provenanceOwners ( receiver )
 for _ , root in ipairs ( roots ) do
 local blocked = ( root . activeExclusiveBorrows or 0 ) > 0
@@ -17218,8 +26467,9 @@ if regionRoot and regionPath and regionPath ~= "" then
 blocked = false
 for activePath , count in pairs ( regionRoot . activeExclusiveRegions or { } ) do
 local own = entry
-and entry . regionRoot == regionRoot
-and entry . regionPath == regionPath
+and entryFacts
+and entryFacts . regionRoot == regionRoot
+and entryFacts . regionPath == regionPath
 and 1
 or 0
 if (
@@ -17228,7 +26478,7 @@ activePath == regionPath and count > own
 activePath ~= regionPath and c . regionsOverlap (
 activePath ,
 regionPath
-) and activePath : sub ( 1 , # regionPath ) == regionPath
+) and not c . regionContains ( activePath , regionPath )
 ) then
 blocked = true
 break
@@ -17237,17 +26487,19 @@ end
 end
 if blocked then
 c . diag (
-"NUPP2602" ,
+"NUPP2607" ,
 nameNode or receiver ,
-"a shared receiver cannot overlap a live exclusive view"
+"a shared receiver cannot overlap a live exclusive view" ,
+nil ,
+c . own . conflictDetails ( regionRoot or root , regionPath , true )
 )
 break
 end
 end
 if regionRoot and regionPath and regionPath ~= "" and c . ownershipKind ( first ) then
-node . regionRoot = regionRoot
-node . regionPath = regionPath
-node . returnRegionPaths = { [ 1 ] = regionPath }
+local resultFacts = c . own . capabilityFacts ( node )
+resultFacts . regionRoot = regionRoot
+resultFacts . regionPath = regionPath
 end
 end
 if optional then
@@ -17367,6 +26619,17 @@ local unifyPack = generics . unifyPack
 local instantiateNominal = generics . instantiate
 local specializeSelf = generics . specializeSelf
 local dropSelf = generics . dropSelf
+
+
+
+
+local function constructorResult ( result , instance )
+if result and result . tag == "affine" then
+return T . affine ( instance , result . cleanups , result . transferOnly , result . obligation )
+end
+
+return instance
+end
 
 
 
@@ -18151,6 +27414,8 @@ node . isNew = nil
 local builtSignatures , bySignature = { } , { }
 local entries = calleeT . constructorEntries or { }
 for index , signature in ipairs ( constructors ) do
+local entry = entries [ index ]
+local result = constructorResult ( entry and entry . result or nil , calleeT )
 local typeParams , typeBounds , anyBound = { } , { } , false
 for j , tv in ipairs ( signature . typeParams or { } ) do
 typeParams [ # typeParams + 1 ] = tv
@@ -18166,7 +27431,7 @@ anyBound = anyBound or bound ~= nil
 end
 local built = T . func (
 signature . params ,
-{ calleeT } ,
+{ result } ,
 signature . vararg ,
 signature . paramModes ,
 nil ,
@@ -18179,7 +27444,7 @@ nil ,
 signature . varargType ,
 nil ,
 signature . paramPack ,
-T . pack ( { calleeT } ) ,
+T . pack ( { result } ) ,
 signature . packParams ,
 signature . yieldPack ,
 signature . resumePack ,
@@ -18187,7 +27452,7 @@ signature . noYield ,
 signature . paramNames
 )
 builtSignatures [ # builtSignatures + 1 ] = built
-bySignature [ built ] = entries [ index ] or { index = index , signature = signature }
+bySignature [ built ] = entry or { index = index , signature = signature , result = calleeT }
 end
 local callable = T . intersection ( builtSignatures )
 local first , rets , pack = ops . inferCall ( node , callable , argsNode )
@@ -18202,12 +27467,14 @@ local map = { }
 unifyPack ( entry . signature . paramPack , node . argumentPack , map )
 ops . validateTypeBounds ( calleeT . typeParams , calleeT . typeBounds , map , node )
 local instance = instantiateNominal ( calleeT , map )
-first , rets , pack = instance , { instance } , T . pack ( { instance } )
+local declaredResult = entry . result and substType ( entry . result , map ) or nil
+local result = constructorResult ( declaredResult , instance )
+first , rets , pack = result , { result } , T . pack ( { result } )
 if node . signatureType and node . signatureType . tag == "func" then
 local selectedSignature = node . signatureType
 node . signatureType = T . func (
 selectedSignature . params ,
-{ instance } ,
+{ result } ,
 selectedSignature . vararg ,
 selectedSignature . paramModes ,
 selectedSignature . predicate ,
@@ -18220,7 +27487,7 @@ selectedSignature . ffiOut ,
 selectedSignature . varargType ,
 selectedSignature . noreturn ,
 selectedSignature . paramPack ,
-T . pack ( { instance } ) ,
+T . pack ( { result } ) ,
 nil ,
 selectedSignature . yieldPack ,
 selectedSignature . resumePack ,
@@ -18229,7 +27496,10 @@ selectedSignature . paramNames ,
 selectedSignature . preservesResults ,
 selectedSignature . foreign ,
 selectedSignature . constParams ,
-selectedSignature . paramKinds
+selectedSignature . paramKinds ,
+selectedSignature . partitionResults ,
+selectedSignature . comptimeOnly ,
+selectedSignature . explicitPreserves
 )
 end
 node . valuePack = pack
@@ -18305,8 +27575,8 @@ local vt = c . infer ( value )
 constructionFields [ fname ] = { node = value , type = vt }
 local _ , regionPath = c . regionOf ( value )
 if regionPath and regionPath ~= "" then
-local suffix = regionPath : sub ( - 1 )
-if suffix == "L" or suffix == "R" then
+local suffix = T . regionLastPartition ( regionPath )
+if suffix then
 node . partitionFields = node . partitionFields or { }
 node . partitionFields [ fname ] = suffix
 end
@@ -18468,12 +27738,7 @@ for _ , root in pairs ( deferredAffineRoots ) do
 c . moveExpression ( root . node , root . type , "affine record construction" , c . ownershipKind ( root . type ) )
 end
 if # aggregateRoots > 0 then
-node . returnBorrowOwners = { [ 1 ] = aggregateRoots }
-if # aggregateRoots == 1 then
-node . borrowOwner = aggregateRoots [ 1 ]
-else
-node . borrowOwners = aggregateRoots
-end
+c . own . capabilityFacts ( node ) . roots = aggregateRoots
 end
 if calleeT . affineFields and # calleeT . affineFields > 0 then
 local cleanups , obligations , transferOnly = { } , { } , false
@@ -18531,9 +27796,9 @@ end
 local argumentType = c . infer ( value )
 if c . ownershipKind ( argumentType ) then
 c . diag (
-"NUPP2603" ,
+"NUPP2611" ,
 arg ,
-"an owner or borrow cannot cross an untyped call; "
+"a live capability cannot cross an untyped call; "
 .. "use unsafe release explicitly to abandon tracking"
 )
 end
@@ -18949,12 +28214,7 @@ local expandedIndex = 1
 if # args > 0 and source == args [ # args ] and j >= # args then
 expandedIndex = j - # args + 1
 end
-local owners = source . returnBorrowOwners and source . returnBorrowOwners [ expandedIndex ] or nil
-if not owners and source . borrowOwner then
-owners = { source . borrowOwner }
-elseif not owners and source . borrowOwners then
-owners = source . borrowOwners
-end
+local owners = c . own . capabilityFacts ( source , expandedIndex , false ) . roots
 argumentBorrowOwners [ j ] = owners
 end
 end
@@ -19071,13 +28331,38 @@ end
 
 
 
-if next ( preservesResults ) and not retPack . alternatives then
-local adjusted = { }
-for j , result in ipairs ( retPack . head ) do
-local source = preservesResults [ j ]
-adjusted [ j ] = source and ats [ source ] and T . withOwnershipPayload ( ats [ source ] , rawType ( result ) ) or result
+
+
+if next ( preservesResults ) then
+local function preservePack ( pack )
+if pack . alternatives then
+local alternatives = { }
+for j , alternative in ipairs ( pack . alternatives ) do
+alternatives [ j ] = preservePack ( alternative )
 end
-retPack = T . pack ( adjusted , retPack . tail , retPack . modes )
+return T . packUnion ( alternatives )
+end
+local adjusted = { }
+for j , result in ipairs ( pack . head ) do
+local source = preservesResults [ j ]
+local path = calleeT . preservesPaths and calleeT . preservesPaths [ j ] or nil
+if source and ats [ source ] and not path then
+
+
+
+
+
+path = T . preservationPath ( rawType ( result ) , rawType ( params [ source ] ) )
+end
+adjusted [
+j
+] = source and ats [ source ] and T . withOwnershipPayload ( ats [ source ] , rawType ( result ) , path ) or result
+end
+
+return T . pack ( adjusted , pack . tail , pack . modes )
+end
+
+retPack = preservePack ( retPack )
 rets = retPack . head
 end
 
@@ -19129,10 +28414,24 @@ node ,
 )
 end
 if node . cdefCall then
+local function optionalFunction ( t )
+if t . tag == "func" then
+return t
+end
+if t . tag == "union" and t . hasNil and # ( t . members or { } ) == 2 then
+local first , second = t . members [ 1 ] , t . members [ 2 ]
+local other = first == T . nil_ and second or first
+return other and other . tag == "func" and other or nil
+end
+
+return nil
+end
+
 for j = 1 , math . min ( # ats , # params ) do
 local expected = rawType ( params [ j ] )
 local actual = rawType ( ats [ j ] )
-if expected . tag == "func" and expected . foreign and actual . tag == "func" and not actual . foreign then
+local callback = optionalFunction ( expected )
+if callback and callback . foreign and actual . tag == "func" and not actual . foreign then
 local argument = argNodes [ j ]
 local disabledDefinition , disabledBody = nil , nil
 if argument and argument . kind == "name" and argument . token then
@@ -19309,14 +28608,17 @@ end
 elseif mode == "exclusive" then
 local entry , nameNode = c . ownershipEntry ( argNodes [ j ] )
 entry = c . ownershipState ( entry )
+local entryFacts = entry and c . own . capabilityFacts ( entry , nil , false ) or nil
 local regionRoot , regionPath = c . regionOf ( argNodes [ j ] )
-if regionRoot and regionPath and regionPath ~= "" then
+if regionRoot and regionPath ~= nil then
 for _ , prior in ipairs ( exclusiveRegions ) do
 if prior . root == regionRoot and c . regionsOverlap ( prior . path , regionPath ) then
 c . diag (
-"NUPP2602" ,
+"NUPP2607" ,
 argNodes [ j ] or node ,
-"exclusive arguments overlap the same writable region"
+"exclusive arguments overlap the same writable region" ,
+nil ,
+c . own . conflictDetails ( regionRoot , regionPath )
 )
 break
 end
@@ -19325,15 +28627,10 @@ exclusiveRegions [ # exclusiveRegions + 1 ] = { root = regionRoot , path = regio
 end
 if c . ownershipKind ( ats [ j ] ) == "borrowed" then
 local sole
-if entry and entry . exclusiveBorrow then
+if entryFacts and entryFacts . exclusive then
 sole = ( entry . activeBorrows or 0 ) == 0
 else
-local roots = { }
-if entry and entry . borrowOwner then
-roots [ 1 ] = entry . borrowOwner
-elseif entry and entry . borrowOwners then
-roots = entry . borrowOwners
-end
+local roots = entryFacts and entryFacts . roots or { }
 sole = # roots > 0
 for _ , root in ipairs ( roots ) do
 
@@ -19348,8 +28645,9 @@ if regionPath and regionPath ~= "" then
 sole = true
 for activePath , count in pairs ( regionRoot . activeRegions or { } ) do
 local own = entry
-and entry . regionRoot == regionRoot
-and entry . regionPath == regionPath
+and entryFacts
+and entryFacts . regionRoot == regionRoot
+and entryFacts . regionPath == regionPath
 and 1
 or 0
 if (
@@ -19358,7 +28656,7 @@ activePath == regionPath and count > own
 activePath ~= regionPath and c . regionsOverlap (
 activePath ,
 regionPath
-) and activePath : sub ( 1 , # regionPath ) == regionPath
+) and not c . regionContains ( activePath , regionPath )
 ) then
 sole = false
 end
@@ -19366,16 +28664,20 @@ end
 end
 if not sole then
 c . diag (
-"NUPP2602" ,
+"NUPP2607" ,
 argNodes [ j ] or node ,
-"an exclusive parameter needs the sole live borrowed view"
+"an exclusive parameter needs the sole live borrowed view" ,
+nil ,
+c . own . conflictDetails ( regionRoot or entry , regionPath )
 )
 end
 elseif entry and ( entry . activeBorrows or 0 ) > 0 then
 c . diag (
-"NUPP2602" ,
+"NUPP2607" ,
 nameNode or argNodes [ j ] ,
-"an exclusive parameter cannot invalidate a value while a " .. "derived borrow is live"
+"an exclusive parameter cannot invalidate a value while a " .. "derived borrow is live" ,
+nil ,
+c . own . conflictDetails ( entry , regionPath )
 )
 end
 elseif mode == "borrows" then
@@ -19383,7 +28685,8 @@ elseif mode == "borrows" then
 
 local entry , nameNode = c . ownershipEntry ( argNodes [ j ] )
 entry = c . ownershipState ( entry )
-if not ( entry and entry . exclusiveBorrow and ( entry . activeBorrows or 0 ) == 0 ) then
+local entryFacts = entry and c . own . capabilityFacts ( entry , nil , false ) or nil
+if not ( entry and entryFacts and entryFacts . exclusive and ( entry . activeBorrows or 0 ) == 0 ) then
 local regionRoot , regionPath = c . regionOf ( argNodes [ j ] )
 local roots = entry and { entry } or c . own . provenanceOwners ( argNodes [ j ] )
 for _ , root in ipairs ( roots ) do
@@ -19392,8 +28695,9 @@ if regionRoot and regionPath and regionPath ~= "" then
 blocked = false
 for activePath , count in pairs ( regionRoot . activeExclusiveRegions or { } ) do
 local own = entry
-and entry . regionRoot == regionRoot
-and entry . regionPath == regionPath
+and entryFacts
+and entryFacts . regionRoot == regionRoot
+and entryFacts . regionPath == regionPath
 and 1
 or 0
 if (
@@ -19402,7 +28706,7 @@ activePath == regionPath and count > own
 activePath ~= regionPath and c . regionsOverlap (
 activePath ,
 regionPath
-) and activePath : sub ( 1 , # regionPath ) == regionPath
+) and not c . regionContains ( activePath , regionPath )
 ) then
 blocked = true
 break
@@ -19411,9 +28715,11 @@ end
 end
 if blocked then
 c . diag (
-"NUPP2602" ,
+"NUPP2607" ,
 nameNode or argNodes [ j ] or node ,
-"a shared argument cannot overlap a live exclusive view"
+"a shared argument cannot overlap a live exclusive view" ,
+nil ,
+c . own . conflictDetails ( regionRoot or root , regionPath , true )
 )
 break
 end
@@ -19421,9 +28727,13 @@ end
 end
 elseif mode == "plain" and c . ownershipKind ( ats [ j ] ) then
 c . diag (
-"NUPP2603" ,
+params [ j ] == T . any and "NUPP2611" or "NUPP2603" ,
 argNodes [ j ] or node ,
-"an owner or borrow needs a borrows, exclusive, or takes contract"
+params [
+j
+] == T . any
+and "a live capability cannot cross an any parameter"
+or "an owner or borrow needs a borrows, exclusive, or takes contract"
 )
 elseif mode == "plain" and node . cdefCall and c . pointerShaped ( ats [ j ] ) then
 if c . unsafeDepth == 0 then
@@ -19446,15 +28756,16 @@ c . diag ( "NUPP2602" , argNodes [ j ] or node , mode .. " argument requires a n
 elseif entry . moved then
 
 elseif mode == "retains" then
-if entry . retained then
+local entryFacts = c . own . capabilityFacts ( entry )
+if entryFacts . retention then
 c . diag ( "NUPP2602" , nameNode or argNodes [ j ] , "C already retains this pinned handle" )
 else
-entry . retained = true
+entryFacts . retention = entry
 end
-elseif not entry . retained then
+elseif not c . own . capabilityFacts ( entry ) . retention then
 c . diag ( "NUPP2602" , nameNode or argNodes [ j ] , "releases argument is not currently retained by C" )
 else
-entry . retained = false
+c . own . capabilityFacts ( entry ) . retention = nil
 end
 end
 end
@@ -19470,22 +28781,15 @@ owners = { c . borrowRoot ( entry ) }
 end
 end
 if owners then
-node . returnBorrowOwners = node . returnBorrowOwners or { }
-node . returnBorrowOwners [ result ] = owners
-if result == 1 then
-if # owners == 1 then
-node . borrowOwner = owners [ 1 ]
-else
-node . borrowOwners = owners
-end
-end
+c . own . capabilityFacts ( node , result ) . roots = owners
 end
 local sourceNode = argNodes [ source ]
 local entry = sourceNode and c . ownershipEntry ( sourceNode )
 entry = c . ownershipState ( entry )
 if entry then
-node . returnOwnershipStates = node . returnOwnershipStates or { }
-node . returnOwnershipStates [ result ] = { retained = entry . retained or nil , ownershipOrigin = entry , }
+local resultFacts = c . own . capabilityFacts ( node , result )
+resultFacts . origin = entry
+resultFacts . retention = c . own . capabilityFacts ( entry , nil , false ) . retention
 end
 end
 end
@@ -19537,11 +28841,9 @@ c . diag ( "NUPP2619" , source , "a borrowed result needs a rooted argument to b
 end
 end
 if # owners == 1 then
-node . borrowOwner = owners [ 1 ]
-node . returnBorrowOwners = { [ 1 ] = owners }
+c . own . capabilityFacts ( node ) . roots = owners
 elseif # owners > 1 then
-node . borrowOwners = owners
-node . returnBorrowOwners = { [ 1 ] = owners }
+c . own . capabilityFacts ( node ) . roots = owners
 end
 local exclusiveResult = calleeT . borrowsParam and calleeT . paramModes [ calleeT . borrowsParam ] == "exclusive"
 if not exclusiveResult then
@@ -19553,7 +28855,7 @@ end
 end
 end
 if exclusiveResult and # owners > 0 then
-node . returnExclusiveBorrows = { [ 1 ] = true }
+c . own . capabilityFacts ( node ) . exclusive = true
 end
 local resultRoot , resultPath , consistent = nil , nil , true
 for _ , source in ipairs ( sources ) do
@@ -19570,9 +28872,9 @@ end
 end
 end
 if consistent and resultRoot and resultPath and resultPath ~= "" then
-node . regionRoot = resultRoot
-node . regionPath = resultPath
-node . returnRegionPaths = { [ 1 ] = resultPath }
+local resultFacts = c . own . capabilityFacts ( node )
+resultFacts . regionRoot = resultRoot
+resultFacts . regionPath = resultPath
 end
 end
 
@@ -19591,8 +28893,7 @@ for j = # declaredRetPack . head + 1 , # retPack . head do
 local source = inputStart + j - # declaredRetPack . head - 1
 local owners = argumentBorrowOwners [ source ]
 if owners then
-node . returnBorrowOwners = node . returnBorrowOwners or { }
-node . returnBorrowOwners [ j ] = owners
+c . own . capabilityFacts ( node , j ) . roots = owners
 end
 end
 end
@@ -19610,8 +28911,7 @@ c . diag ( "NUPP2619" , source , "a borrowed C output needs a named lifetime sou
 end
 end
 if # owners > 0 then
-node . returnBorrowOwners = node . returnBorrowOwners or { }
-node . returnBorrowOwners [ output . returnIndex ] = owners
+c . own . capabilityFacts ( node , output . returnIndex ) . roots = owners
 end
 end
 end
@@ -19639,7 +28939,10 @@ calleeT . paramNames ,
 calleeT . preservesResults ,
 calleeT . foreign ,
 calleeT . constParams ,
-calleeT . paramKinds
+calleeT . paramKinds ,
+calleeT . partitionResults ,
+calleeT . comptimeOnly ,
+calleeT . explicitPreserves
 )
 
 return T . packAt ( retPack , 1 ) or T . nil_ , retPack . head , retPack
@@ -19684,6 +28987,29 @@ local cdef = { }
 
 
 
+
+
+
+
+local function foreignCallbacks ( t )
+if t . tag == "func" then
+return T . foreignFunction ( t )
+elseif t . tag == "carray" then
+return T . carray ( foreignCallbacks ( t . elem ) , t . count , t . countTerm )
+elseif t . tag == "ptr" then
+return T . ptr ( foreignCallbacks ( t . elem ) )
+elseif t . tag == "const" then
+return T . constOf ( foreignCallbacks ( t . inner ) )
+elseif t . tag == "union" and t . hasNil and # ( t . members or { } ) == 2 then
+local first , second = t . members [ 1 ] , t . members [ 2 ]
+local other = first == T . nil_ and second or first
+if other and other . tag == "func" then
+return T . optional ( T . foreignFunction ( other ) )
+end
+end
+
+return t
+end
 
 local function stringLiteral ( token )
 if not token then
@@ -19753,7 +29079,8 @@ local field = e
 fieldName , declaredType , bitWidth = field . name , field . type , field . bitWidth
 end
 if fieldName then
-local ft = c . resolveType ( declaredType )
+local ft = foreignCallbacks ( c . resolveType ( declaredType ) )
+declaredType . resolvedType = ft
 local text = fieldName . text
 n . byname [ text ] = ft
 n . writeByname [ text ] = ft
@@ -19817,10 +29144,7 @@ if p . kind == "param" then
 declared , pname , modeTok = p . type , p . name , p . modeTok
 end
 if declared then
-local pt = c . resolveType ( declared )
-if pt . tag == "func" then
-pt = T . foreignFunction ( pt )
-end
+local pt = foreignCallbacks ( c . resolveType ( declared ) )
 declared . resolvedType = pt
 local mode = modeTok and modeTok . text or "plain"
 local relation = declared . kind == "tborrows" and declared or nil
@@ -19924,7 +29248,7 @@ local rets = { }
 local abiResult = nil
 if stat . ret then
 c . cdefReturn = true
-local rt = c . resolveType ( stat . ret )
+local rt = foreignCallbacks ( c . resolveType ( stat . ret ) )
 c . cdefReturn = nil
 stat . ret . resolvedType = rt
 rets [ 1 ] = rt
@@ -20497,6 +29821,18 @@ local ownershipKind , ownershipState = c . ownershipKind , c . ownershipState
 
 
 
+local function regionSignature ( regions )
+local keys = { }
+for path , count in pairs ( regions or { } ) do
+if count > 0 then
+keys [ # keys + 1 ] = path .. "=" .. tostring ( count )
+end
+end
+table . sort ( keys )
+
+return table . concat ( keys , ";" )
+end
+
 local function ownershipSnapshot ( )
 local seen , snapshot = { } , { }
 local scope = c . scope
@@ -20505,7 +29841,19 @@ for _ , entry in pairs ( scope . vars or { } ) do
 local state = ownershipState ( entry )
 if state and state . ownership and not seen [ state ] then
 seen [ state ] = true
-snapshot [ # snapshot + 1 ] = { state = state , moved = state . moved or false , movedAt = state . movedAt }
+snapshot [
+# snapshot + 1
+] = {
+state = state ,
+moved = state . moved or false ,
+movedAt = state . movedAt ,
+retained = own . capabilityFacts ( state , nil , false ) . retention ~= nil ,
+capability = own . capabilityOf ( state . t , state ) . id ,
+activeBorrows = state . activeBorrows or 0 ,
+activeExclusiveBorrows = state . activeExclusiveBorrows or 0 ,
+activeRegions = regionSignature ( state . activeRegions ) ,
+activeExclusiveRegions = regionSignature ( state . activeExclusiveRegions ) ,
+}
 end
 end
 scope = scope . parent
@@ -20522,6 +29870,43 @@ if item . state . moved and not item . moved then
 moved [ item . state ] = true
 end
 item . state . moved , item . state . movedAt = item . moved , item . movedAt
+end
+end
+
+
+
+
+
+
+local function checkLoopBackEdge ( snapshot , body , at )
+if alwaysExits ( body ) then
+return
+end
+for _ , item in ipairs ( snapshot ) do
+local state = item . state
+local capabilityChanged = own . capabilityOf (
+state . t ,
+state
+) . id ~= item . capability or (
+state . activeBorrows or 0
+) ~= item . activeBorrows or ( state . activeExclusiveBorrows or 0 ) ~= item . activeExclusiveBorrows
+capabilityChanged = capabilityChanged or regionSignature (
+state . activeRegions
+) ~= item . activeRegions or regionSignature ( state . activeExclusiveRegions ) ~= item . activeExclusiveRegions
+if state . moved ~= item . moved or (
+own . capabilityFacts ( state , nil , false ) . retention ~= nil
+) ~= item . retained or capabilityChanged then
+c . diag (
+"NUPP2609" ,
+state . movedAt or at ,
+"loop back edge changes a live capability from the state at the loop header" ,
+nil ,
+{
+help = "finish the capability inside each iteration, move it into an explicit loop-carried place, or make this path leave the loop" ,
+related = { c . related ( at , "this repeatable loop creates the back edge" ) } ,
+}
+)
+end
 end
 end
 
@@ -20631,12 +30016,22 @@ end
 end
 if ownershipKind ( valueT ) == "borrowed" and not ( j == 1 and c . borrowReturnStack [ # c . borrowReturnStack ] ) then
 local expr = stat . exprs [ j ] or stat
+local root = provenanceOwners ( expr ) [ 1 ]
+local related = root and root . definition and c . related (
+root . definition ,
+"borrowed source is declared here"
+) or nil
 local ownReturns = c . ownReturnStack [ # c . ownReturnStack ]
 local ownCode = ownReturns and ownReturns [ j ] and "NUPP2616" or nil
 c . diag (
-ownCode or "NUPP2603" ,
+ownCode or "NUPP2608" ,
 expr ,
-ownCode and "an owning result cannot retain an input borrow" or "borrowed value cannot be returned"
+ownCode and "an owning result cannot retain an input borrow" or "borrowed value cannot be returned" ,
+nil ,
+{
+help = "return a value owned by the caller, or declare the result with `borrows (source)`" ,
+related = related and { related } or nil ,
+}
 )
 elseif ownershipKind ( valueT ) == "affine" or ownershipKind ( valueT ) == "pinned" then
 
@@ -20652,7 +30047,14 @@ j
 if # c . retStack == 0 then
 c . diag ( "NUPP2603" , stat . exprs [ j ] or stat , valueKind .. " value cannot be exported as module state" )
 elseif not expected or ownershipKind ( expected ) ~= valueKind and not capabilityResult then
-c . diag ( "NUPP2603" , stat . exprs [ j ] or stat , valueKind .. " return needs a matching annotation" )
+c . diag (
+expected == T . any and "NUPP2611" or "NUPP2603" ,
+stat . exprs [ j ] or stat ,
+expected == T . any
+and "a live capability cannot be erased into an any result"
+or valueKind
+.. " return needs a matching annotation"
+)
 else
 local source = ownershipState ( ( c . ownershipEntry ( stat . exprs [ j ] ) ) )
 local promoted = ownReturns and ownReturns [ j ] and source and ownershipKind ( source . t ) ~= valueKind
@@ -21003,6 +30405,10 @@ end
 handlers . whileStmt = function ( stat )
 local cond = stat . cond
 if cond then
+local ownershipBefore = ownershipSnapshot ( )
+for _ , item in ipairs ( ownershipBefore ) do
+item . retained = own . capabilityFacts ( item . state , nil , false ) . retention ~= nil
+end
 c . infer ( cond )
 local facts = analyzeCond ( cond )
 c . pushScope ( )
@@ -21011,11 +30417,16 @@ c . loops . push ( stat . body )
 c . checkBlock ( stat . body , true )
 c . loops . pop ( )
 c . popScope ( )
+checkLoopBackEdge ( ownershipBefore , stat . body , stat )
 end
 end
 
 handlers . repeatStmt = function ( stat )
 
+local ownershipBefore = ownershipSnapshot ( )
+for _ , item in ipairs ( ownershipBefore ) do
+item . retained = own . capabilityFacts ( item . state , nil , false ) . retention ~= nil
+end
 c . pushScope ( )
 c . loops . push ( stat . body )
 c . checkBlock ( stat . body , true )
@@ -21024,6 +30435,7 @@ if stat . cond then
 c . infer ( stat . cond )
 end
 c . popScope ( )
+checkLoopBackEdge ( ownershipBefore , stat . body , stat )
 end
 
 handlers . doStmt = function ( stat )
@@ -21191,6 +30603,10 @@ c . infer ( stat . step )
 end
 c . numericOperand ( st , from , "for" )
 c . numericOperand ( et , to , "for" )
+local ownershipBefore = ownershipSnapshot ( )
+for _ , item in ipairs ( ownershipBefore ) do
+item . retained = own . capabilityFacts ( item . state , nil , false ) . retention ~= nil
+end
 c . pushScope ( )
 c . scope . completionScope = stat . body
 c . bindVar ( var . text , ( isA ( st , T . integer ) and isA ( et , T . integer ) ) and T . integer or T . number , false , var )
@@ -21244,6 +30660,7 @@ markRangeAccess ( stat . body )
 end
 c . loops . pop ( )
 c . popScope ( )
+checkLoopBackEdge ( ownershipBefore , stat . body , stat )
 end
 
 handlers . forinStmt = function ( stat )
@@ -21280,6 +30697,10 @@ and operandType . tag == "array"
 then
 stat . builtinIpairs = { operand = operand , type = operandType }
 end
+local ownershipBefore = ownershipSnapshot ( )
+for _ , item in ipairs ( ownershipBefore ) do
+item . retained = own . capabilityFacts ( item . state , nil , false ) . retention ~= nil
+end
 c . pushScope ( )
 c . scope . completionScope = stat . body
 for j , nameTok in ipairs ( stat . names ) do
@@ -21293,6 +30714,7 @@ c . loops . push ( stat . body )
 c . checkBlock ( stat . body , true )
 c . loops . pop ( )
 c . popScope ( )
+checkLoopBackEdge ( ownershipBefore , stat . body , stat )
 end
 
 return handlers
@@ -22229,15 +31651,6 @@ nil ,
 )
 return
 end
-if e . body and e . body . rets and # e . body . rets > 0 then
-c . diag (
-"NUPP2208" ,
-e . body . rets [ 1 ] ,
-"a constructor returns the value it builds, so it declares no " .. "return type" ,
-nil ,
-{ help = "remove the return annotation" }
-)
-end
 
 
 
@@ -22268,6 +31681,53 @@ end
 
 local ft = c . checkFuncbody ( e . body , n )
 c . raises . check ( e , e . body )
+
+
+
+
+
+local constructorResult = n
+local explicitResult = e . body and e . body . returnPack ~= nil
+if explicitResult then
+local resultPack = ft . retPack
+if resultPack . alternatives or resultPack . tail or # resultPack . head ~= 1 then
+c . diag (
+"NUPP2208" ,
+e . body . returnPack ,
+"a constructor result is one value: the instance it builds" ,
+nil ,
+{ help = ( "write `%s` or `affine(%s, cleanup)`" ) : format ( n . name , n . name ) }
+)
+else
+local declared = resultPack . head [ 1 ]
+local representation = T . unwrapOwnership ( declared )
+local origin = representation . tag == "nominal" and (
+representation . origin or representation
+) or representation
+local owner = n . origin or n
+if origin ~= owner then
+c . diag (
+"NUPP2208" ,
+e . body . rets and e . body . rets [ 1 ] or e . body . returnPack ,
+(
+"a %s constructor builds %s, so its result cannot be %s"
+) : format ( n . name , n . name , T . tostring ( declared ) ) ,
+nil ,
+{ help = ( "write `%s` or `affine(%s, cleanup)`" ) : format ( n . name , n . name ) }
+)
+elseif declared . tag ~= "affine" and declared ~= representation then
+c . diag (
+"NUPP2208" ,
+e . body . rets and e . body . rets [ 1 ] or e . body . returnPack ,
+"a constructor may introduce an affine obligation, not a borrowed or pinned view" ,
+nil ,
+{ help = ( "write `%s` or `affine(%s, cleanup)`" ) : format ( n . name , n . name ) }
+)
+else
+constructorResult = declared
+end
+end
+end
 
 for _ , prior in ipairs ( n . constructorEntries or { } ) do
 if prior . signature . paramPack . id == ft . paramPack . id then
@@ -22331,7 +31791,7 @@ n . constructors = n . constructors or { }
 n . constructors [ # n . constructors + 1 ] = ft
 n . constructorEntries = n . constructorEntries or { }
 local index = # n . constructorEntries + 1
-n . constructorEntries [ index ] = { signature = ft , declaration = e , index = index }
+n . constructorEntries [ index ] = { signature = ft , result = constructorResult , declaration = e , index = index , }
 e . constructorIndex = index
 e . ownerNominal = n
 end
@@ -22539,6 +31999,8 @@ n . sealedModule = n . moduleName or c . filename
 end
 if c . result . moduleName == "nupp.resources" and n . name == "Set" then
 n . resourceSet = true
+elseif c . result . moduleName == "nupp.dynamic" and n . name == "StoreState" then
+n . dynamicStore = true
 end
 
 
@@ -22719,6 +32181,8 @@ checkAssociatedCycles ( c , stat , n , answeredAssociated )
 
 local inlineSignatures = { }
 local staticSignatures = { }
+local inlineDeclarations = { }
+local staticDeclarations = { }
 for _ , e in ipairs ( stat . entries ) do
 if e . kind == "inlineMethod" then
 local receiver = hasReceiver ( e . body , stat . declKind )
@@ -22726,9 +32190,11 @@ e . inlineStatic = not receiver
 local signature = c . signatureOf ( e . body , receiver and n or nil )
 local name = e . name . text
 local groups = receiver and inlineSignatures or staticSignatures
+local declarations = receiver and inlineDeclarations or staticDeclarations
 local group = groups [ name ] or { }
 group [ # group + 1 ] = signature
 groups [ name ] = group
+declarations [ name ] = declarations [ name ] or e
 end
 end
 for name , localSignatures in pairs ( inlineSignatures ) do
@@ -22776,6 +32242,30 @@ n . staticByname [ name ] = combined
 n . staticWriteByname [ name ] = combined
 n . overloadedStatics [ name ] = # signatures > 1
 end
+
+
+
+
+
+local function publishInlineFunctions ( signaturesByName , declarations , kind )
+for name , signatures in pairs ( signaturesByName ) do
+local declared = # signatures == 1 and signatures [ 1 ] or T . intersection ( signatures )
+local entryNode = declarations [ name ]
+local definition = c . definition ( entryNode . name , kind )
+definition . type = declared
+entryNode . inlineDefinition = definition
+if kind == "method" then
+n . fieldDefs [ name ] = n . fieldDefs [ name ] or definition
+n . writeFieldDefs [ name ] = n . writeFieldDefs [ name ] or definition
+else
+n . staticFieldDefs [ name ] = n . staticFieldDefs [ name ] or definition
+n . staticWriteFieldDefs [ name ] = n . staticWriteFieldDefs [ name ] or definition
+end
+end
+end
+
+publishInlineFunctions ( inlineSignatures , inlineDeclarations , "method" )
+publishInlineFunctions ( staticSignatures , staticDeclarations , "function" )
 local localMembers , localMetamethods = { } , { }
 for _ , e in ipairs ( stat . entries ) do
 if e . kind == "fieldDecl" then
@@ -23153,7 +32643,7 @@ help = "overloads need distinguishable "
 )
 end
 end
-local definition = c . definition ( e . name , receiver and "method" or "function" )
+local definition = e . inlineDefinition or c . definition ( e . name , receiver and "method" or "function" )
 definition . type = ft
 local entry = {
 signature = ft ,
@@ -23371,11 +32861,20 @@ c . derives . merge ( stat , n )
 
 for _ , e in ipairs ( stat . entries ) do
 if e . kind == "satisfiesDecl" then
-if n . predicate then
-c . diag ( "NUPP2122" , e , ( "%s already declares how it is matched" ) : format ( n . name ) , nil , {
-help = "combine the tests with `and`"
-} )
+local at = cst . firstToken ( e )
+local site = ( "%s:%d:%d" ) : format (
+c . filename or "?" , at and at . line or 0 , at and at . col or 0
+)
+if n . predicate and n . predicateSite ~= site then
+c . diag (
+"NUPP2122" ,
+e ,
+( "%s already declares how it is matched" ) : format ( n . name ) ,
+nil ,
+{ help = "combine the tests with `and`" }
+)
 else
+n . predicateSite = site
 checkRefinement ( stat , n , e )
 end
 end
@@ -25827,11 +35326,9 @@ help = "call it from a comptime block or another comptime function"
 } )
 end
 node . immutablePath = entry and entry . constant == true or false
-if entry and entry . borrowOwner then
-node . borrowOwner = entry . borrowOwner
-end
-if entry and entry . borrowOwners then
-node . borrowOwners = entry . borrowOwners
+local capabilityFacts = entry and c . own . capabilityFacts ( entry , nil , false ) or nil
+if capabilityFacts and capabilityFacts . roots then
+c . own . capabilityFacts ( node ) . roots = capabilityFacts . roots
 end
 if entry then
 local state = c . ownershipState ( entry )
@@ -25855,7 +35352,7 @@ context . allowed [ nameText ] = capture
 context . body . borrowCaptures [ # context . body . borrowCaptures + 1 ] = capture
 end
 if capture then
-node . borrowOwner = capture . root
+c . own . capabilityFacts ( node ) . roots = { capture . root }
 capturedType = T . borrowed ( rawType ( entry . t ) )
 elseif not node . ownershipCaptureReported then
 
@@ -26126,11 +35623,7 @@ local roots = { }
 for _ , capture in ipairs ( captures ) do
 roots [ # roots + 1 ] = capture . root
 end
-if # roots == 1 then
-node . borrowOwner = roots [ 1 ]
-else
-node . borrowOwners = roots
-end
+c . own . capabilityFacts ( node ) . roots = roots
 if not c . ownershipKind ( inferred ) then
 inferred = T . borrowed ( inferred )
 end
@@ -26274,7 +35767,7 @@ if value . automaticOwnerMove then
 aggregateMoves [ # aggregateMoves + 1 ] = value . automaticOwnerMove
 end
 else
-local roots = value . borrowOwners or ( value . borrowOwner and { value . borrowOwner } ) or { }
+local roots = c . own . capabilityFacts ( value , nil , false ) . roots or { }
 for _ , root in ipairs ( roots ) do
 if not rootSeen [ root ] then
 rootSeen [ root ] = true
@@ -26291,11 +35784,7 @@ local function aggregateType ( valueT )
 if ownsElements then
 return T . affine ( valueT , { } , true )
 elseif # aggregateRoots > 0 then
-if # aggregateRoots == 1 then
-node . borrowOwner = aggregateRoots [ 1 ]
-else
-node . borrowOwners = aggregateRoots
-end
+c . own . capabilityFacts ( node ) . roots = aggregateRoots
 return T . borrowed ( valueT )
 end
 
@@ -26417,11 +35906,7 @@ local roots = { }
 for _ , capture in ipairs ( captures ) do
 roots [ # roots + 1 ] = capture . root
 end
-if # roots == 1 then
-node . borrowOwner = roots [ 1 ]
-else
-node . borrowOwners = roots
-end
+c . own . capabilityFacts ( node ) . roots = roots
 if not c . ownershipKind ( inferred ) then
 inferred = T . borrowed ( inferred )
 end
@@ -26597,10 +36082,8 @@ c . diag (
 node ,
 "a pointer into managed storage needs a named or preserved lifetime root"
 )
-elseif # roots == 1 then
-node . borrowOwner = roots [ 1 ]
 else
-node . borrowOwners = roots
+c . own . capabilityFacts ( node ) . roots = roots
 end
 return T . borrowed ( argT )
 end
@@ -26739,7 +36222,39 @@ end
 parts [ # parts + 1 ] = name .. ":" .. ( byValue and ( "$" .. spelling ) or spelling )
 printed [ # printed + 1 ] = name .. ":" .. ( expand ( fieldType ) or spelling )
 if byValue then
-nested [ # nested + 1 ] = elementOf and ( elementOf ) . name or spelling
+
+
+
+
+
+
+
+
+const held = ( elementOf or fieldType )
+const path = ( held . runtimePath or held . name )
+
+
+
+
+
+
+const root = ( path : match ( "^([^.]+)" ) or path )
+if c . lookupEntry ( root ) == nil then
+c . diag (
+"NUPP2402" ,
+node ,
+( "field %q of %s holds %s by value, whose ctype is not in scope here" )
+: format ( name , subject . name , held . name ) ,
+nil ,
+{
+help = "a layout needs the nested struct's ctype, and only "
+.. "the module that declares it has one bound; ask for "
+.. "the layout there, or hold a pointer instead" ,
+}
+)
+return T . any
+end
+nested [ # nested + 1 ] = path
 end
 end
 if # parts == 0 then
@@ -26915,7 +36430,7 @@ c . infer ( args [ j ] )
 end
 local entry = args [ 1 ] and c . ownershipEntry ( args [ 1 ] ) or nil
 entry = c . ownershipState ( entry )
-if c . ownershipKind ( valueT ) or entry and entry . retained then
+if c . ownershipKind ( valueT ) or entry and c . own . capabilityFacts ( entry , nil , false ) . retention then
 c . diag (
 "NUPP2603" ,
 args [ 1 ] or node ,
@@ -27773,7 +37288,6 @@ end
 
 
 
-
 local function couldCarryMovable ( t )
 if not t or t == T . any or t == T . unknown then
 return true
@@ -27795,7 +37309,7 @@ end
 return false
 end
 
-local function preservationResults ( body , paramNames , paramTypes , paramModes , inferVisible , report )
+local function preservationResults ( body , paramNames , paramTypes , resultTypes , paramModes , inferVisible , report )
 local byname , results , explicit = { } , { } , { }
 for j , name in ipairs ( paramNames or { } ) do
 byname [ name ] = j
@@ -27816,6 +37330,19 @@ ret . param ,
 (
 "preserving capability-bearing parameter %q requires `takes %s`"
 ) : format ( ret . param . text , ret . param . text )
+)
+end
+local resultType = resultTypes [ result ]
+if resultType and resultType . tag == "neutral" then
+resultType = require ( "nupp.compiler.generics" ) . normalize ( resultType ) . type
+end
+if report and resultType and not T . preservationPath ( resultType , paramTypes [ source ] ) then
+c . diag (
+"NUPP2606" ,
+ret ,
+(
+"preserves %q must select one unambiguous component of the result shape"
+) : format ( ret . param . text )
 )
 end
 end
@@ -27847,6 +37374,11 @@ local function directParameter ( expr )
 while expr and ( expr . kind == "paren" or expr . kind == "castExpr" ) do
 expr = expr . expr
 end
+if expr and expr . kind == "namedArg" then
+return directParameter ( expr . value )
+elseif expr and expr . kind == "newExpr" then
+return directParameter ( expr . call )
+end
 if expr and expr . kind == "call" then
 local source = expr . preservesArguments and expr . preservesArguments [ 1 ] or nil
 if not source then
@@ -27863,6 +37395,23 @@ end
 local argument = source and expr . args and expr . args . exprs and expr . args . exprs [ source ] or nil
 if argument then
 return directParameter ( argument )
+end
+if ( expr . constructorCall or expr . recordConstruct ) and expr . args then
+local found
+for _ , value in ipairs ( expr . args . exprs or { } ) do
+local nested = directParameter ( value )
+if nested then
+if found and found ~= nested then
+return nil
+elseif found == nested then
+
+
+return nil
+end
+found = nested
+end
+end
+return found
 end
 end
 
@@ -27924,7 +37473,7 @@ end
 end
 end
 
-return next ( results ) and results or nil
+return next ( results ) and results or nil , next ( explicit ) and explicit or nil
 end
 
 
@@ -28199,6 +37748,12 @@ p . type
 ) or ( expectedParams and expectedParams [ # params + 1 ] ) or T . any
 if p . type then
 c . fixedWidth . storageOnly ( p . type , pt , "a parameter" )
+
+
+
+
+
+p . type . resolvedType = pt
 end
 params [ # params + 1 ] = pt
 paramNames [ # params ] = p . name . text
@@ -28230,7 +37785,7 @@ if mode == "exclusive" then
 
 
 
-c . scope . vars [ p . name . text ] . exclusiveBorrow = true
+c . own . capabilityFacts ( c . scope . vars [ p . name . text ] ) . exclusive = true
 end
 else
 vararg = true
@@ -28570,7 +38125,15 @@ if body . returnPack and not retPack . alternatives then
 retPack = T . pack ( rets , retPack . tail , retPack . modes )
 end
 
-local preservesResults = preservationResults ( body , paramNames , params , paramModes , typeParams ~= nil , true )
+local preservesResults , explicitPreserves = preservationResults (
+body ,
+paramNames ,
+params ,
+rets ,
+paramModes ,
+typeParams ~= nil ,
+true
+)
 local callable = T . func (
 params ,
 rets ,
@@ -28596,7 +38159,9 @@ preservesResults ,
 nil ,
 constParams ,
 paramKinds ,
-body . partitionResults
+body . partitionResults ,
+nil ,
+explicitPreserves
 )
 if # captures > 0 then
 return T . affine ( callable , { T . closureCleanup ( ) } )
@@ -28685,7 +38250,15 @@ local yieldPack = body and body . yieldPack and c . resolvePack ( body . yieldPa
 local resumePack = body and body . resumePack and c . resolvePack ( body . resumePack ) or nil
 c . popScope ( )
 
-local preservesResults = preservationResults ( body , paramNames , params , modes , typeParams ~= nil , false )
+local preservesResults , explicitPreserves = preservationResults (
+body ,
+paramNames ,
+params ,
+rets ,
+modes ,
+typeParams ~= nil ,
+false
+)
 
 return T . func (
 params ,
@@ -28711,7 +38284,10 @@ paramNames ,
 preservesResults ,
 nil ,
 constParams ,
-paramKinds
+paramKinds ,
+nil ,
+nil ,
+explicitPreserves
 )
 end
 
@@ -28903,7 +38479,10 @@ names ,
 next ( preserves ) and preserves or nil ,
 ft . foreign ,
 ft . constParams ,
-ft . paramKinds
+ft . paramKinds ,
+ft . partitionResults ,
+ft . comptimeOnly ,
+ft . explicitPreserves
 )
 owner . writeByname [ member ] = owner . byname [ member ]
 owner . fieldDefs [ member ] = owner . fieldDefs [ member ] or memberDefinition
@@ -28980,6 +38559,31 @@ local fixedWidth = require ( "nupp.compiler.fixed_width" )
 local isA = relations . isA
 local rawType = T . unwrapOwnership
 
+
+
+
+local function soaView ( t )
+if t . tag == "intersection" then
+for _ , member in ipairs ( t . members ) do
+local element , writable = soaView ( member )
+if element then
+return element , writable
+end
+end
+return nil , false
+elseif t . tag ~= "nominal" then
+return nil , false
+end
+local nominal = t
+local origin = ( nominal . origin or nominal )
+local moduleName = origin . moduleName or nominal . moduleName or origin . sealedModule
+if moduleName ~= "nupp.soa" or ( origin . name ~= "Span" and origin . name ~= "WriteSpan" ) then
+return nil , false
+end
+
+return nominal . typeArgs and nominal . typeArgs [ 1 ] or nil , origin . name == "WriteSpan"
+end
+
 local index = { }
 
 
@@ -28987,9 +38591,6 @@ local index = { }
 
 
 local COMPILER_MODULES = { [ "string.buffer" ] = "string.buffer" }
-
-
-
 
 
 
@@ -29377,6 +38978,35 @@ c . markToken ( member , fieldDef , ft , "property" )
 member . additionalDefinitions = fieldDefs
 local out = kind == "safeIndex" and T . optional ( ft ) or ft
 node . resolvedType = out
+if kind == "dotIndex" and target . soaRow then
+local row = target . soaRow
+local element = row . element
+local ordinal = nil
+if element . tag == "nominal" then
+for position , name in ipairs ( element . fieldOrder or { } ) do
+if name == memberName then
+ordinal = position
+break
+end
+end
+end
+if ordinal then
+if writing and not row . writable then
+c . diag ( "NUPP2009" , member , "SoA shared rows are read-only" , nil , {
+help = "request an exclusive writable view from the owner"
+} )
+end
+node . soaField = { name = memberName , ordinal = ordinal , writable = row . writable , element = element , }
+member . soaColumn = {
+identity = ( element ) . name .. "." .. memberName ,
+ordinal = ordinal ,
+access = row . writable and "read-write" or "read-only" ,
+}
+if writing then
+node . fixedWidthPhysicalStore = true
+end
+end
+end
 if not writing and fixedWidth . isValue ( out ) then
 if not ( base . tag == "nominal" and base . declKind == "record" ) or target . fixedWidthTrusted == true then
 c . fixedWidth . mark ( node , out )
@@ -29406,6 +39036,21 @@ local trackedObject = c . infer ( target )
 local ot = rawType ( trackedObject )
 local writing = node . writeContext == true
 local it = c . infer ( key )
+local soaElement , soaWritable = soaView ( ot )
+if soaElement then
+if not ( it == T . any or isA ( it , T . integer ) ) then
+c . diag ( "NUPP2004" , key , ( "SoA row index must be integer, got %s" ) : format ( T . tostring ( it ) ) )
+end
+if writing and not soaWritable then
+c . diag ( "NUPP2009" , node , "SoA shared rows are read-only" , nil , {
+help = "request an exclusive writable view from the owner"
+} )
+end
+node . soaRow = { element = soaElement , writable = soaWritable }
+node . containerTag = "soa"
+node . fixedWidthPhysicalStore = writing
+return soaElement
+end
 local staticallyBounded = ot . tag == "carray" and ot . count ~= nil and it . tag == "literal" and type (
 it . constant
 ) == "number" and it . constant % 1 == 0 and it . constant >= 0 and it . constant < ot . count
@@ -29822,15 +39467,26 @@ watch . enclosingBody and watch . enclosingBody . jitRequired
 
 return
 end
-c . diag (
-"NUPP2505" ,
-at ,
-"this function is built once per iteration but does not use the "
+local message = "this function is built once per iteration but does not use the "
 .. "iteration, so every one of them is the same function, and "
-.. "building one is what keeps the loop from compiling" ,
-nil ,
-{ help = "declare it once above the loop and pass the name" }
-)
+.. "building one is what keeps the loop from compiling"
+local help = "declare it once above the loop and pass the name"
+
+
+
+c . jitHazards [
+# c . jitHazards + 1
+] = {
+code = "loop-invariant-closure" ,
+at = at ,
+body = watch . enclosingBody ,
+message = message ,
+help = help ,
+suppressed = not ( watch . enclosingBody and watch . enclosingBody . jitRequired ) ,
+}
+if not ( watch . enclosingBody and watch . enclosingBody . jitRequired ) then
+c . diag ( "NUPP2505" , at , message , nil , { help = help } )
+end
 end
 
 return ops
@@ -30679,6 +40335,26 @@ end
 
 
 
+local function carryFixedWidth ( shadow , entry )
+local established = entry and entry . fixedWidthEstablished or nil
+if established then
+local copied = { }
+for fact in pairs ( established ) do
+copied [ fact ] = true
+end
+shadow . fixedWidthEstablished = copied
+end
+shadow . fixedWidthTrusted = entry and entry . fixedWidthTrusted or nil
+shadow . fixedWidthCallableUntrusted = entry and entry . fixedWidthCallableUntrusted or nil
+
+return shadow
+end
+
+
+
+
+
+
 function facts . applyFacts ( facts )
 for name , t in pairs ( facts ) do
 local coroutineName = name : match ( "^@coroutine:(.+)$" )
@@ -30688,7 +40364,8 @@ if entry then
 local phase = t . tag == "literal" and t . constant == "dead" and "dead" or entry . threadPhase
 c . scope . vars [
 coroutineName
-] = {
+] = carryFixedWidth (
+{
 t = entry . t ,
 narrowing = true ,
 ann = entry . ann or false ,
@@ -30700,7 +40377,9 @@ moved = c . ownershipState ( entry ) . moved or false ,
 ownershipOrigin = c . ownershipState ( entry ) ,
 functionDepth = entry . functionDepth or c . functionDepth ,
 threadPhase = phase ,
-}
+} ,
+entry
+)
 end
 elseif name : find ( "." , 1 , true ) then
 c . scope . narrowed = c . scope . narrowed or { }
@@ -30713,7 +40392,8 @@ local ownershipOrigin = entry and c . ownershipState ( entry ) or nil
 if conditionalOwnership then
 moved , ownershipOrigin = false , nil
 end
-c . scope . vars [ name ] = {
+c . scope . vars [ name ] = carryFixedWidth (
+{
 t = t ,
 narrowing = true ,
 
@@ -30730,6 +40410,7 @@ definition = entry and entry . definition or nil ,
 
 
 
+
 ownership = conditionalOwnership or entry and entry . ownership or nil ,
 moved = moved ,
 ownershipOrigin = ownershipOrigin ,
@@ -30738,7 +40419,9 @@ functionDepth = entry and entry . functionDepth or c . functionDepth ,
 threadPhase = entry and entry . threadPhase or nil ,
 wrappedProtocol = entry and entry . wrappedProtocol or nil ,
 wrappedPhase = entry and entry . wrappedPhase or nil ,
-}
+} ,
+entry
+)
 end
 end
 end
@@ -31485,10 +41168,8 @@ c . diag ( "NUPP2604" , node , "pointer arithmetic requires a rooted borrowed po
 return leftPayload
 end
 local roots = c . own . provenanceOwners ( lhs )
-if # roots == 1 then
-node . borrowOwner = roots [ 1 ]
-elseif # roots > 1 then
-node . borrowOwners = roots
+if # roots > 0 then
+c . own . capabilityFacts ( node ) . roots = roots
 end
 if c . unsafeDepth == 0 then
 c . diag ( "NUPP2604" , node , "unchecked pointer arithmetic requires unsafe do; use a span for bounds" )
@@ -31698,34 +41379,47 @@ local rawType = T . unwrapOwnership
 
 
 
+
+
+
+
+
+
+
+
 function ownership . install ( c )
 local own = { }
 local pendingGenericCleanupBounds = { }
+local emptyCapabilityFacts = setmetatable({ }, T.CapabilityFacts)
+
+function own . capabilityFacts ( entry , result , create )
+entry = own . ownershipState ( entry )
+if not entry then
+return emptyCapabilityFacts
+end
+if not entry . capabilityFacts and create ~= false then
+entry . capabilityFacts = setmetatable({ }, T.CapabilityFacts)
+end
+if result then
+local existing = entry . resultCapabilityFacts and entry . resultCapabilityFacts [ result ]
+if existing then
+return existing
+elseif create == false then
+return result == 1 and entry . capabilityFacts or emptyCapabilityFacts
+end
+entry . resultCapabilityFacts = entry . resultCapabilityFacts or { }
+entry . resultCapabilityFacts [ result ] = ( result == 1 and entry . capabilityFacts ) or setmetatable({ }, T.CapabilityFacts)
+return entry . resultCapabilityFacts [ result ]
+end
+
+return entry . capabilityFacts or emptyCapabilityFacts
+end
 
 function own . capabilityOf ( t , entry )
 entry = own . ownershipState ( entry )
 t = t or ( entry and entry . t ) or T . any
-local roots = { }
-if entry then
-if entry . borrowOwner then
-roots [ # roots + 1 ] = own . borrowRoot ( entry . borrowOwner )
-end
-for _ , root in ipairs ( entry . borrowOwners or { } ) do
-roots [ # roots + 1 ] = own . borrowRoot ( root )
-end
-end
 
-return T . capability (
-t , setmetatable({ roots =
-
-roots ,  exclusive =
-entry and entry . exclusiveBorrow or nil ,  regionRoot =
-entry and entry . regionRoot or nil ,  regionPath =
-entry and entry . regionPath or nil ,  anchor =
-entry and entry . pinAnchor or nil ,  retention =
-entry and ( entry . retentionIdentity or entry . retained ) or nil }, T.CapabilityFacts)
-
-)
+return T . capability ( t , entry and own . capabilityFacts ( entry , nil , false ) or nil )
 end
 
 function own . ownershipKind ( t )
@@ -31739,9 +41433,11 @@ end
 function own . borrowRoot ( entry )
 entry = own . ownershipState ( entry )
 local seen = { }
-while entry and entry . borrowOwner and not seen [ entry ] do
+local roots = entry and own . capabilityFacts ( entry , nil , false ) . roots or nil
+while entry and roots and roots [ 1 ] and not seen [ entry ] do
 seen [ entry ] = true
-entry = own . ownershipState ( entry . borrowOwner )
+entry = own . ownershipState ( roots [ 1 ] )
+roots = entry and own . capabilityFacts ( entry , nil , false ) . roots or nil
 end
 
 return entry
@@ -31843,13 +41539,38 @@ end
 
 
 
+local function declaredFunctionEntry ( name )
+local direct = c . lookupEntry ( name ) or c . qualifiedFunctionEntries [ name ]
+if direct then
+return direct
+end
+local ownerName , member = name : match ( "^(.*)%.([^.]*)$" )
+local owner = ownerName and c . lookupType ( ownerName ) or nil
+if not owner or owner . tag ~= "nominal" then
+return nil
+end
+local functionType = owner . byname and owner . byname [ member ] or owner . staticByname and owner . staticByname [ member ]
+local definition = owner . fieldDefs and owner . fieldDefs [
+member
+] or owner . staticFieldDefs and owner . staticFieldDefs [ member ]
+if not functionType or not definition then
+return nil
+end
+
+return { t = functionType , definition = definition }
+end
+
+
+
+
+
 
 
 
 
 
 function own . cleanupKeyFor ( name )
-local entry = c . lookupEntry ( name ) or c . qualifiedFunctionEntries [ name ]
+local entry = declaredFunctionEntry ( name )
 local definition = entry and entry . definition or nil
 if not definition then
 return nil , nil
@@ -31871,7 +41592,7 @@ return key , entry
 end
 
 local function resolvedFunctionCleanup ( name , at , registrationNode , after , knownType )
-local entry = c . lookupEntry ( name )
+local entry = declaredFunctionEntry ( name )
 local definition = entry and entry . definition or nil
 local definitionModule = definition
 and definition . filename
@@ -31940,7 +41661,7 @@ goto continue
 end
 local cleanupT = cleanup . functionType or c . lookupVar ( cleanup . name )
 local cleanupFunc = cleanupT and cleanupT . tag == "func" and cleanupT or nil
-local cleanupEntry = c . lookupEntry ( cleanup . name ) or c . qualifiedFunctionEntries [ cleanup . name ]
+local cleanupEntry = declaredFunctionEntry ( cleanup . name )
 local cVoidTerminal = cleanupFunc
 and # cleanupFunc . rets == 0
 and cleanupFunc . retPack . tail == nil
@@ -32043,9 +41764,28 @@ return nil , expr
 end
 
 function own . regionsOverlap ( left , right )
-left , right = left or "" , right or ""
-local common = math . min ( # left , # right )
-return left : sub ( 1 , common ) == right : sub ( 1 , common )
+return T . regionsOverlap ( left , right )
+end
+
+function own . regionContains ( parent , child )
+return T . regionContains ( parent , child )
+end
+
+function own . conflictDetails ( root , path , exclusiveOnly )
+for borrowed , site in pairs ( root and root . activeBorrowSites or { } ) do
+local borrowedFacts = own . capabilityFacts ( borrowed , nil , false )
+if not borrowed . moved and (
+not exclusiveOnly or borrowedFacts . exclusive
+) and ( not path or own . regionsOverlap ( path , borrowedFacts . regionPath or "" ) ) then
+local related = c . related ( site , "overlapping borrow is declared here" )
+return {
+help = "end the overlapping borrow before requesting this access" ,
+related = related and { related } or nil ,
+}
+end
+end
+
+return { help = "end the overlapping borrow before requesting this access" }
 end
 
 function own . regionOf ( expr )
@@ -32055,17 +41795,39 @@ end
 if not expr then
 return nil , nil
 end
-if expr . regionRoot then
-return expr . regionRoot , expr . regionPath or ""
+local exprFacts = own . capabilityFacts ( expr , nil , false )
+if exprFacts . regionRoot then
+return exprFacts . regionRoot , exprFacts . regionPath or ""
 end
 if expr . kind == "name" then
 local entry = own . ownershipState ( c . lookupEntry ( expr . token . text ) )
 if entry then
-expr . regionExclusive = entry . exclusiveBorrow or nil
-return entry . regionRoot or own . borrowRoot ( entry . borrowOwner or entry ) , entry . regionPath or ""
+local facts = own . capabilityFacts ( entry , nil , false )
+if facts . exclusive then
+own . capabilityFacts ( expr ) . exclusive = true
+end
+return facts . regionRoot or own . borrowRoot (
+facts . roots and facts . roots [ 1 ] or entry
+) , facts . regionPath or ""
 end
 elseif expr . kind == "dotIndex" or expr . kind == "safeIndex" then
+if expr . soaField and expr . obj and expr . obj . soaRow and expr . obj . obj then
+local root , path = own . regionOf ( expr . obj . obj )
+if root then
+path = T . regionField ( path , expr . soaField . name )
+local key = expr . obj . expr and c . infer ( expr . obj . expr ) or nil
+local exact = key and key . tag == "literal" and type (
+key . constant
+) == "number" and key . constant % 1 == 0 and key . constant or nil
+return root , T . regionIndex ( path , exact )
+end
+end
 local root , path = own . regionOf ( expr . obj )
+local objectRef = c . refType ( expr . obj )
+local objectType = objectRef and rawType ( objectRef ) or nil
+if root and objectType and objectType . tag == "ptr" then
+path = T . regionDeref ( path )
+end
 local fields = expr . obj . partitionFields
 if not fields and expr . obj . kind == "name" then
 local entry = own . ownershipState ( c . lookupEntry ( expr . obj . token . text ) )
@@ -32073,8 +41835,29 @@ fields = entry and entry . partitionFields or nil
 end
 local suffix = fields and fields [ expr . name . text ] or nil
 if root and suffix then
-expr . regionExclusive = true
-return root , ( path or "" ) .. suffix
+own . capabilityFacts ( expr ) . exclusive = true
+local side = suffix == "L" and "left" or suffix == "R" and "right" or suffix
+return root , T . regionPartition ( path , side )
+elseif root then
+return root , T . regionField ( path , expr . name . text )
+end
+return root , path
+elseif expr . kind == "bracketIndex" or expr . kind == "safeBracket" then
+local root , path = own . regionOf ( expr . obj )
+if root then
+local key = expr . expr and c . infer ( expr . expr ) or nil
+local exact = key and key . tag == "literal" and type (
+key . constant
+) == "number" and key . constant % 1 == 0 and key . constant or nil
+local referenced = c . refType ( expr . obj )
+local objectType = referenced and rawType ( referenced ) or nil
+if objectType and objectType . tag == "tuple" and exact and exact >= 1 and exact <= # objectType . elems then
+return root , T . regionTupleSlot ( path , exact )
+end
+if objectType and objectType . tag == "ptr" then
+path = T . regionDeref ( path )
+end
+return root , T . regionIndex ( path , exact )
 end
 return root , path
 end
@@ -32094,15 +41877,14 @@ end
 if not expr then
 return nil
 end
-if expr . borrowOwner then
-return own . borrowRoot ( expr . borrowOwner )
-end
-if expr . returnBorrowOwners and expr . returnBorrowOwners [ 1 ] and # expr . returnBorrowOwners [ 1 ] > 0 then
-return own . borrowRoot ( expr . returnBorrowOwners [ 1 ] [ 1 ] )
+local exprRoots = own . capabilityFacts ( expr , nil , false ) . roots
+if exprRoots and exprRoots [ 1 ] then
+return own . borrowRoot ( exprRoots [ 1 ] )
 end
 if expr . kind == "name" then
 local entry = own . ownershipState ( c . lookupEntry ( expr . token . text ) )
-return own . borrowRoot ( entry and ( entry . borrowOwner or entry ) )
+local roots = entry and own . capabilityFacts ( entry , nil , false ) . roots or nil
+return own . borrowRoot ( entry and ( roots and roots [ 1 ] or entry ) )
 elseif expr . kind == "dotIndex"
 or expr . kind == "safeIndex"
 or expr . kind == "bracketIndex"
@@ -32142,17 +41924,9 @@ end
 if expr . kind == "newExpr" then
 return own . provenanceOwners ( expr . call , out , seen )
 end
-if expr . borrowOwners then
-for _ , owner in ipairs ( expr . borrowOwners ) do
-owner = own . borrowRoot ( owner )
-if owner and not seen [ owner ] then
-seen [ owner ] , out [ # out + 1 ] = true , owner
-end
-end
-return out
-end
-if expr . returnBorrowOwners and expr . returnBorrowOwners [ 1 ] then
-for _ , owner in ipairs ( expr . returnBorrowOwners [ 1 ] ) do
+local exprRoots = own . capabilityFacts ( expr , nil , false ) . roots
+if exprRoots then
+for _ , owner in ipairs ( exprRoots ) do
 owner = own . borrowRoot ( owner )
 if owner and not seen [ owner ] then
 seen [ owner ] , out [ # out + 1 ] = true , owner
@@ -32209,42 +41983,48 @@ end
 
 
 function own . releaseBorrowLinks ( entry )
-if entry . regionRoot and entry . regionPath then
-local active = entry . regionRoot . activeRegions
-if active and active [ entry . regionPath ] then
-active [ entry . regionPath ] = math . max ( 0 , active [ entry . regionPath ] - 1 )
-if active [ entry . regionPath ] == 0 then
-active [ entry . regionPath ] = nil
+entry = own . ownershipState ( entry )
+
+
+
+if entry . ownershipOrigin then
+return
+end
+if not entry . capabilityFacts then
+return
+end
+local facts = own . capabilityFacts ( entry , nil , false )
+if facts . regionRoot and facts . regionPath then
+local active = facts . regionRoot . activeRegions
+if active and active [ facts . regionPath ] then
+active [ facts . regionPath ] = math . max ( 0 , active [ facts . regionPath ] - 1 )
+if active [ facts . regionPath ] == 0 then
+active [ facts . regionPath ] = nil
 end
 end
-if entry . exclusiveBorrow then
-local exclusive = entry . regionRoot . activeExclusiveRegions
-if exclusive and exclusive [ entry . regionPath ] then
-exclusive [ entry . regionPath ] = math . max ( 0 , exclusive [ entry . regionPath ] - 1 )
-if exclusive [ entry . regionPath ] == 0 then
-exclusive [ entry . regionPath ] = nil
+if facts . exclusive then
+local exclusive = facts . regionRoot . activeExclusiveRegions
+if exclusive and exclusive [ facts . regionPath ] then
+exclusive [ facts . regionPath ] = math . max ( 0 , exclusive [ facts . regionPath ] - 1 )
+if exclusive [ facts . regionPath ] == 0 then
+exclusive [ facts . regionPath ] = nil
 end
 end
 end
 end
-if entry . borrowOwner then
-entry . borrowOwner . activeBorrows = math . max ( 0 , ( entry . borrowOwner . activeBorrows or 1 ) - 1 )
-if entry . exclusiveBorrow then
-entry . borrowOwner . activeExclusiveBorrows = math . max (
-0 ,
-( entry . borrowOwner . activeExclusiveBorrows or 1 ) - 1
-)
+for _ , owner in ipairs ( facts . roots or { } ) do
+if owner . activeBorrowSites then
+owner . activeBorrowSites [ entry ] = nil
 end
-entry . borrowOwner = nil
-end
-for _ , owner in ipairs ( entry . borrowOwners or { } ) do
 owner . activeBorrows = math . max ( 0 , ( owner . activeBorrows or 1 ) - 1 )
-if entry . exclusiveBorrow then
+if facts . exclusive then
 owner . activeExclusiveBorrows = math . max ( 0 , ( owner . activeExclusiveBorrows or 1 ) - 1 )
 end
 end
-entry . borrowOwners = nil
-entry . exclusiveBorrow = nil
+facts . roots = nil
+facts . exclusive = nil
+facts . regionRoot = nil
+facts . regionPath = nil
 end
 
 function own . moveExpression ( expr , t , reason , expectedKind , allowPartial )
@@ -32339,7 +42119,7 @@ if ( entry . activeBorrows or 0 ) > 0 then
 c . diag ( "NUPP2602" , nameNode , ( "owner %q cannot move while it is borrowed" ) : format ( nameNode . token . text ) )
 return false
 end
-if expectedKind == "pinned" and entry . retained then
+if expectedKind == "pinned" and own . capabilityFacts ( entry , nil , false ) . retention then
 c . diag (
 "NUPP2602" ,
 nameNode ,
@@ -32376,6 +42156,7 @@ c . liveSuspensionObligation = own . liveSuspensionObligation
 c . releaseBorrowLinks = own . releaseBorrowLinks
 c . regionOf = own . regionOf
 c . regionsOverlap = own . regionsOverlap
+c . regionContains = own . regionContains
 c . validateCleanups = own . validateCleanups
 
 return own
@@ -32605,9 +42386,11 @@ targetBody . aotRequired = true
 
 
 local values = ( stat ) . annotationValues
-local simd = values and values . simd
-if simd and simd . expr and simd . expr . kind == "trueExpr" then
-targetBody . simdRequired = true
+local lanes = values and values . lanes
+if lanes and lanes . expr and lanes . expr . kind == "falseExpr" then
+targetBody . lanesDeclined = true
+elseif lanes and lanes . expr and lanes . expr . kind == "trueExpr" then
+targetBody . lanesRequired = true
 end
 end
 if stat . stat then
@@ -32617,7 +42400,7 @@ end
 
 
 if valid and targetBody and targetBody . aotRequired then
-c . aot . body ( targetBody , targetBody . simdRequired == true )
+c . aot . body ( targetBody )
 end
 return
 
@@ -33103,12 +42886,18 @@ end
 c . validateTypeBounds ( t . typeParams , t . typeBounds , map , node )
 
 local origin = ( t . origin or t )
-local storageGeneric = origin . moduleName == "nupp.span" and (
+local storageGeneric = (
+origin . moduleName == "nupp.span" and (
 origin . name == "Span"
 or origin . name == "FixedSpan"
 or origin . name == "WriteSpan"
 or origin . name == "FixedWriteSpan"
 or origin . name == "WriteSplit"
+)
+) or (
+origin . moduleName == "nupp.soa" and (
+origin . name == "Array" or origin . name == "Span" or origin . name == "WriteSpan"
+)
 )
 if not storageGeneric then
 local typePosition = 1
@@ -34250,7 +44039,15 @@ nil ,
 constParams ,
 paramKinds ,
 nil ,
-node . comptimeOnly
+node . comptimeOnly ,
+next ( preservesResults ) and ( function ( )
+local written = { }
+for result in pairs ( preservesResults ) do
+written [ result ] = true
+end
+
+return written
+end ) ( ) or nil
 )
 if node . comptimeOnly then
 c . comptimeFunctionDepth = c . comptimeFunctionDepth - 1
@@ -34464,6 +44261,7 @@ local state = { }
 
 
 state.Checker = {} state.Checker.__index = state.Checker
+
 
 
 
@@ -35335,6 +45133,12 @@ return require ( "nupp.compiler.cli.ast" )
 end
 } ,
 {
+name = "aot" ,
+load = function ( )
+return require ( "nupp.compiler.cli.aot" )
+end
+} ,
+{
 name = "bc" ,
 load = function ( )
 return require ( "nupp.compiler.cli.bc" )
@@ -35709,6 +45513,257 @@ end
 return cli
 
 end
+package.preload["nupp.compiler.cli.aot"] = function(...)
+_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath) local function __nuppLazy(target,name,loader)local meta=getmetatable(target)or{};local loaders=meta.__nuppLoaders;if not loaders then loaders={};local prior=meta.__index;meta.__nuppLoaders=loaders;meta.__index=function(t,k)local load=loaders[k];if load then local value=load(k);loaders[k]=nil;if value==nil then value=rawget(t,k)else rawset(t,k,value)end;return value end;if type(prior)=="function"then return prior(t,k)elseif prior then return prior[k]end end;setmetatable(target,meta)end;if name~=nil and rawget(target,name)==nil and loaders[name]==nil then loaders[name]=loader end end local function __nuppLoadJSON()local source=require("cjson");local aliases={EMPTY_ARRAY="empty_array",ARRAY_MT="array_mt",EMPTY_ARRAY_MT="empty_array_mt",encodeEmptyTableAsObject="encode_empty_table_as_object",decodeArrayWithArrayMt="decode_array_with_array_mt",encodeSparseArray="encode_sparse_array",encodeMaxDepth="encode_max_depth",decodeMaxDepth="decode_max_depth",encodeNumberPrecision="encode_number_precision",encodeKeepBuffer="encode_keep_buffer",encodeInvalidNumbers="encode_invalid_numbers",decodeInvalidNumbers="decode_invalid_numbers",encodeEscapeForwardSlash="encode_escape_forward_slash"};local function adopt(target,json)target.encodeJSON=json.encode;target.decodeJSON=json.decode;target.NULL=json.null;for public,name in pairs(aliases)do target[public]=json[name]end;return target end;local json=adopt({},source);json.newJSON=function()return adopt({},source.new())end;return json end __nuppLazy(__nuppData,"json",__nuppLoadJSON);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+local aot = require ( "nupp.compiler.aot.compile" )
+local optionsMod = require ( "nupp.compiler.cli.options" )
+local spec = require ( "nupp.compiler.cli.spec" )
+
+
+local function aotOptions ( )
+local list = optionsMod . format ( )
+list [
+# list + 1
+] = {
+name = "--emit" ,
+key = "emit" ,
+value = "ARTIFACT" ,
+choices = { "ir" , "c" , "binding" } ,
+help = "Print one artifact: ir, c, or binding" ,
+}
+list [
+# list + 1
+] = {
+name = "--check" ,
+key = "check" ,
+help = "Exit non-zero for a map loop that wanted lanes and ran one iteration at a time" ,
+}
+list [
+# list + 1
+] = {
+name = "--library" ,
+key = "library" ,
+value = "PATH" ,
+help = "Where the compiled object will be found, for the generated binding" ,
+}
+
+return list
+end
+
+local command = spec . command {
+name = "aot" ,
+summary = "Show what an @aot function compiles to" ,
+usage = { "nupp aot [--emit ir|c|binding] [--check] [--library PATH] [--format text|json] <file>" } ,
+intro = "Production `nupp build` still emits the ordinary Lua body; this reports what the "
+.. "ahead-of-time backend would produce for the file." ,
+options = aotOptions ( ) ,
+schema = {
+type = "object" ,
+description = "What one @aot function lowered to." ,
+properties = {
+file = { type = "string" } ,
+name = { type = "string" } ,
+symbol = { type = "string" } ,
+intensity = {
+type = "object" ,
+description = "Arithmetic per byte the loop body touches, and the two counts behind it." ,
+properties = { perByte = { type = "number" } , operations = { type = "number" } , bytes = { type = "number" } , } ,
+} ,
+lanes = {
+type = "object" ,
+description = "The gang the loop was lowered to, absent when it was not." ,
+properties = {
+shape = { type = "string" } ,
+lanes = { type = "integer" } ,
+rounded = {
+type = "boolean" ,
+description = "Whether explicit fixed-width work was performed wider and rounded." ,
+} ,
+} ,
+} ,
+outcome = {
+type = "string" ,
+enum = { "lowered" , "declined" , "refused" } ,
+description = "Whether the loop vectorised, was not expected to, or wanted to and could not." ,
+} ,
+refusals = {
+type = "array" ,
+description = "Why it ran one iteration at a time, when it wanted not to." ,
+items = {
+type = "object" ,
+properties = {
+file = { type = "string" } ,
+line = { type = "integer" } ,
+column = { type = "integer" } ,
+message = { type = "string" } ,
+} ,
+} ,
+} ,
+ir = { type = "string" } ,
+c = { type = "string" } ,
+binding = { type = "string" } ,
+} ,
+} ,
+}
+
+
+
+
+
+
+
+local function outcome ( program )
+if program . lanes ~= nil then
+return "lowered"
+end
+if program . lanesDeclined == true then
+return "declined"
+end
+
+return "refused"
+end
+
+
+local function summarise ( path , program )
+local shape = program . lanes ~= nil and program . lanes . shape or "none"
+local how = outcome ( program )
+local why = ""
+if how == "declined" and program . thin == true then
+why = ", too little arithmetic per byte for lanes to pay"
+elseif how == "declined" then
+why = ", declined by `@aot(lanes = false)`"
+elseif how == "refused" then
+why = ", ran one iteration at a time"
+end
+
+return (
+"%s: %s, %.2f operations per byte (%d over %d), %s%s"
+) : format (
+path ,
+program . name ,
+program . intensity or 0 ,
+program . operations or 0 ,
+program . touchedBytes or 0 ,
+how == "lowered" and (
+shape .. ", " .. tostring (
+program . lanes . lanes
+) .. " lanes" .. ( program . lanes . rounded == true and ", rounding explicit fixed-width work" or "" )
+) or shape ,
+why
+)
+end
+
+local function run ( parsed )
+local paths = parsed . positional
+if # paths ~= 1 then
+return command : usageError ( "exactly one source file is required" )
+end
+
+local path = paths [ 1 ]
+local fs = require ( "nupp.compiler.fs" )
+local source , readErr = fs . readFile ( path )
+if source == nil then
+io . stderr : write ( "nupp: " .. tostring ( readErr ) .. "\n" )
+
+return 1
+end
+
+
+
+
+local library = parsed . values . library or "<object>"
+local artifacts , diagnostics = aot . artifacts ( source , path , nil , library )
+if artifacts == nil then
+for _ , problem in ipairs ( diagnostics ) do
+io . stderr : write ( aot . renderDiagnostic ( problem ) .. "\n" )
+end
+
+return 1
+end
+
+local program = artifacts . program
+local emit = parsed . values . emit
+if parsed . values . format == "json" then
+
+
+local json = require ( "cjson" ) . new ( )
+json . encode_empty_table_as_object ( false )
+
+local refusals = { }
+for position , problem in ipairs ( program . laneRefusals or { } ) do
+refusals [ position ] = problem
+end
+io . write (
+json . encode ( {
+file = path ,
+name = program . name ,
+symbol = program . symbol ,
+intensity = {
+perByte = program . intensity ,
+operations = program . operations ,
+bytes = program . touchedBytes ,
+} ,
+lanes = program . lanes ~= nil and { shape = program . lanes . shape , lanes = program . lanes . lanes } or nil ,
+outcome = outcome ( program ) ,
+refusals = refusals ,
+ir = ( emit == nil or emit == "ir" ) and artifacts . irText or nil ,
+c = ( emit == nil or emit == "c" ) and artifacts . c or nil ,
+binding = ( emit == nil or emit == "binding" ) and artifacts . binding or nil ,
+} ) .. "\n"
+)
+elseif emit == "ir" then
+io . write ( artifacts . irText )
+elseif emit == "c" then
+io . write ( artifacts . c )
+elseif emit == "binding" then
+io . write ( artifacts . binding )
+else
+io . write ( summarise ( path , program ) .. "\n" )
+end
+
+if parsed . values . check and outcome ( program ) == "refused" then
+
+
+io . stdout : flush ( )
+io . stderr : write ( ( "nupp: %s ran one iteration at a time\n" ) : format ( program . name ) )
+for _ , problem in ipairs ( program . laneRefusals or { } ) do
+io . stderr : write ( "  " .. aot . renderDiagnostic ( problem ) .. "\n" )
+end
+
+return 1
+end
+
+return 0
+end
+
+return setmetatable({ spec =  command ,  run =  run }, spec.Handler)
+
+end
 package.preload["nupp.compiler.cli.ast"] = function(...)
 _G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath) local function __nuppLazy(target,name,loader)local meta=getmetatable(target)or{};local loaders=meta.__nuppLoaders;if not loaders then loaders={};local prior=meta.__index;meta.__nuppLoaders=loaders;meta.__index=function(t,k)local load=loaders[k];if load then local value=load(k);loaders[k]=nil;if value==nil then value=rawget(t,k)else rawset(t,k,value)end;return value end;if type(prior)=="function"then return prior(t,k)elseif prior then return prior[k]end end;setmetatable(target,meta)end;if name~=nil and rawget(target,name)==nil and loaders[name]==nil then loaders[name]=loader end end local function __nuppLoadJSON()local source=require("cjson");local aliases={EMPTY_ARRAY="empty_array",ARRAY_MT="array_mt",EMPTY_ARRAY_MT="empty_array_mt",encodeEmptyTableAsObject="encode_empty_table_as_object",decodeArrayWithArrayMt="decode_array_with_array_mt",encodeSparseArray="encode_sparse_array",encodeMaxDepth="encode_max_depth",decodeMaxDepth="decode_max_depth",encodeNumberPrecision="encode_number_precision",encodeKeepBuffer="encode_keep_buffer",encodeInvalidNumbers="encode_invalid_numbers",decodeInvalidNumbers="decode_invalid_numbers",encodeEscapeForwardSlash="encode_escape_forward_slash"};local function adopt(target,json)target.encodeJSON=json.encode;target.decodeJSON=json.decode;target.NULL=json.null;for public,name in pairs(aliases)do target[public]=json[name]end;return target end;local json=adopt({},source);json.newJSON=function()return adopt({},source.new())end;return json end __nuppLazy(__nuppData,"json",__nuppLoadJSON);
 
@@ -35882,6 +45937,7 @@ _G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppD
 
 local spec = require ( "nupp.compiler.cli.spec" )
 local optionsMod = require ( "nupp.compiler.cli.options" )
+local traceBytecode = require ( "nupp.compiler.trace_bytecode" )
 
 
 local function bcOptions ( )
@@ -35933,6 +45989,8 @@ type = "string" ,
 description = "Why a loop holding this cannot be "
 .. "compiled. Absent when it can." ,
 } ,
+traceReason = { type = "string" } ,
+traceReachability = { type = "string" , enum = { "must" , "may" } } ,
 } ,
 required = { "pc" , "op" , "text" } ,
 } ,
@@ -35945,6 +46003,12 @@ unrecordable = {
 type = "integer" ,
 description = "How many instructions sit in a loop that therefore never compiles." ,
 } ,
+blockers = { type = "integer" } ,
+mustBlockers = { type = "integer" } ,
+risks = { type = "integer" } ,
+bytecodeFingerprint = { type = "string" } ,
+traceProfile = { type = "object" } ,
+reasonCatalog = { type = "object" } ,
 } ,
 required = { "file" , "functions" , "unrecordable" } ,
 } ,
@@ -35952,139 +46016,11 @@ detail = [[Source lines are shown against the instructions they produced. The ge
 runtime preamble all lands on line 1 and is folded away unless `--prologue`
 asks for it.
 
-`--check` marks every instruction LuaJIT cannot record that sits inside a loop,
-and exits 1 when there is one. Building a function is the usual cause: the loop
-holding it aborts trace recording and is blacklisted, so it runs interpreted
-however hot it gets. Nothing else reports that, because nothing about the
-program's answers changes.]] ,
+`--check` marks every instruction LuaJIT cannot record that sits inside a loop.
+It exits 1 when every repeatable path reaches one, because that loop cannot
+complete a root trace. A blocker reached on only some paths remains visible as
+advice without claiming every path stays interpreted.]] ,
 }
-
-
-local UNRECORDABLE = { FNEW = "builds a function" , UCLO = "closes an upvalue" , }
-
-
-
-local BACK_EDGE = {
-FORL = true ,
-IFORL = true ,
-JFORL = true ,
-ITERL = true ,
-IITERL = true ,
-JITERL = true ,
-LOOP = true ,
-ILOOP = true ,
-JLOOP = true ,
-}
-
-
-local function instructionsOf ( util , bc , fn )
-local out = { }
-local pc = 0
-while true do
-local raw = util . funcbc ( fn , pc )
-if not raw then
-return out
-end
-local text = bc . line ( fn , pc , "" )
-
-local op = text : match ( "^%s*%d+%s+=?>?%s*([A-Z][A-Z0-9]*)" ) or "?"
-local located = util . funcinfo ( fn , pc )
-out [
-# out + 1
-] = {
-pc = pc ,
-op = op ,
-text = ( text : gsub ( "\n$" , "" ) ) ,
-line = located and located . currentline or nil ,
-jump = tonumber ( text : match ( "=> (%d+)" ) ) ,
-}
-pc = pc + 1
-end
-end
-
-
-
-
-
-
-
-
-
-
-
-
-
-local function markLoops ( instructions )
-for _ , ins in ipairs ( instructions ) do
-if BACK_EDGE [ ins . op ] and ins . jump then
-for _ , other in ipairs ( instructions ) do
-if other . pc >= ins . jump - 1 and other . pc <= ins . pc then
-other . inLoop = true
-end
-end
-end
-end
-
-
-
-
-
-
-for index , ins in ipairs ( instructions ) do
-local previous = instructions [ index - 1 ]
-local conditional = ins . op == "JMP" and previous ~= nil and previous . op : sub ( 1 , 2 ) == "IS"
-if conditional and ins . jump and ins . jump - 1 > ins . pc then
-for _ , other in ipairs ( instructions ) do
-if other . pc > ins . pc and other . pc < ins . jump - 1 then
-other . skippable = true
-end
-end
-end
-end
-end
-
-
-local function childrenOf ( util , fn )
-local out = { }
-local index = 0
-while true do
-local ok , constant = pcall ( util . funck , fn , - ( index + 1 ) )
-if not ok or constant == nil then
-return out
-end
-if type ( constant ) == "proto" or type ( constant ) == "function" then
-out [ # out + 1 ] = constant
-end
-index = index + 1
-end
-end
-
-local function collect ( util , bc , fn , depth , into , seen )
-if seen [ fn ] then
-return
-end
-seen [ fn ] = true
-local info = util . funcinfo ( fn )
-local instructions = instructionsOf ( util , bc , fn )
-markLoops ( instructions )
-for _ , ins in ipairs ( instructions ) do
-if ins . inLoop and not ins . skippable then
-ins . unrecordable = UNRECORDABLE [ ins . op ]
-end
-end
-into [
-# into + 1
-] = {
-what = depth == 0 and "chunk" or "function" ,
-depth = depth ,
-firstLine = info . linedefined ,
-lastLine = info . lastlinedefined ,
-instructions = instructions ,
-}
-for _ , child in ipairs ( childrenOf ( util , fn ) ) do
-collect ( util , bc , child , depth + 1 , into , seen )
-end
-end
 
 local function sourceLines ( text )
 local out = { }
@@ -36102,8 +46038,8 @@ return command : usageError ( "exactly one source file is required" )
 end
 local path = paths [ 1 ]
 
-local ok , util = pcall ( require , "jit.util" )
-local okBc , bc = pcall ( require , "jit.bc" )
+local ok = pcall ( require , "jit.util" )
+local okBc = pcall ( require , "jit.bc" )
 if not ok or not okBc then
 io . stderr : write ( "nupp: bytecode needs LuaJIT's jit.util and jit.bc\n" )
 return 1
@@ -36129,8 +46065,8 @@ io . stderr : write ( "nupp: generated code did not load: " .. tostring ( loadEr
 return 1
 end
 
-local functions = { }
-collect ( util , bc , chunk , 0 , functions , { } )
+local analysis = traceBytecode . analyze ( chunk )
+local functions = analysis . functions
 
 local unrecordable = 0
 for _ , fn in ipairs ( functions ) do
@@ -36144,7 +46080,19 @@ end
 if ( parsed . values . format or "text" ) == "json" then
 local json = require ( "cjson" ) . new ( )
 json . encode_empty_table_as_object ( false )
-io . write ( json . encode ( { file = path , functions = functions , unrecordable = unrecordable } ) .. "\n" )
+io . write (
+json . encode ( {
+file = path ,
+functions = functions ,
+unrecordable = unrecordable ,
+blockers = analysis . blockers ,
+mustBlockers = analysis . mustBlockers ,
+risks = analysis . risks ,
+bytecodeFingerprint = analysis . bytecodeFingerprint ,
+traceProfile = analysis . profile ,
+reasonCatalog = analysis . reasonCatalog ,
+} ) .. "\n"
+)
 else
 local lines = sourceLines ( source )
 
@@ -36172,8 +46120,13 @@ io . write ( ( "%s%5d | %s\n" ) : format ( indent , ins . line , text ) )
 end
 end
 io . write ( indent .. "      " .. ins . text )
-if ins . unrecordable and parsed . values . check then
+if ins . traceReason and parsed . values . check then
+if ins . unrecordable then
 io . write ( "   <-- this loop never compiles: " .. ins . unrecordable )
+io . write ( ( " [%s, must-reach]" ) : format ( ins . traceReason ) )
+else
+io . write ( ( "   <-- this path aborts recording: %s [may-reach]" ) : format ( ins . traceReason ) )
+end
 end
 io . write ( "\n" )
 end
@@ -36185,11 +46138,11 @@ io . write ( "\n" )
 end
 end
 
-if parsed . values . check and unrecordable > 0 then
+if parsed . values . check and analysis . mustBlockers > 0 then
 io . stderr : write (
 (
 "nupp: %d instruction%s in a loop that cannot compile\n"
-) : format ( unrecordable , unrecordable == 1 and "" or "s" )
+) : format ( analysis . mustBlockers , analysis . mustBlockers == 1 and "" or "s" )
 )
 return 1
 end
@@ -37576,6 +47529,9 @@ type = "boolean" ,
 description = "True when the rule is only reported under "
 .. "--strict, or with strict = true in the manifest."
 } ,
+class = { type = "string" , description = "Trace reason class for a jit/* identity." } ,
+repair = { type = "string" , description = "Specific semantics-preserving repair, when known." } ,
+reasonCatalog = { type = "object" } ,
 codes = {
 type = "array" ,
 items = { type = "string" } ,
@@ -37598,6 +47554,10 @@ local asJson = values . format == "json"
 local positional = parsed . positional
 if values . list then
 local codes = explain . codes ( )
+for _ , reason in ipairs ( require ( "nupp._trace" ) . records ( ) ) do
+codes [ # codes + 1 ] = reason . id
+end
+table . sort ( codes )
 if asJson then
 require ( "nupp.compiler.cli.report" ) . write ( { codes = codes } )
 else
@@ -37610,29 +47570,55 @@ return command : usageError ( "exactly one diagnostic code is required" )
 end
 
 
-local code = positional [ 1 ] : upper ( )
-local entry = explain . lookup ( code )
+local requested = positional [ 1 ]
+local code = requested : upper ( )
+local reason = require ( "nupp._trace" ) . reason ( requested : lower ( ) )
+local entry = reason and {
+code = reason . id ,
+summary = reason . explanation or reason . id ,
+rule = reason . class == "blocker"
+and "The selected LuaJIT recorder refuses this operation whenever recording reaches it."
+or reason . class == "risk"
+and "Whether the recorder accepts this operation depends on runtime or target facts."
+or "This is ordinary trace formation rather than a recorder failure." ,
+related = { } ,
+docs = "docs/tooling/optimization.md#deliberately-left-in-source" ,
+family = false ,
+class = reason . class ,
+repair = reason . repair ,
+} or explain . lookup ( code )
 if not entry then
 return command : usageError ( "unknown diagnostic code " .. positional [ 1 ] )
 end
+local display = entry
 if asJson then
 require ( "nupp.compiler.cli.report" ) . write ( {
-code = entry . code ,
-summary = entry . summary ,
-rule = entry . rule ,
-wrong = entry . wrong ,
-right = entry . right ,
-related = entry . related ,
-docs = entry . docs ,
-family = entry . family ,
-strict = entry . strict ,
+code = display . code ,
+summary = display . summary ,
+rule = display . rule ,
+wrong = display . wrong ,
+right = display . right ,
+related = display . related ,
+docs = display . docs ,
+family = display . family ,
+strict = display . strict ,
+class = display . class ,
+repair = display . repair ,
+reasonCatalog = reason and {
+id = require ( "nupp._trace" ) . CATALOG_ID ,
+version = require ( "nupp._trace" ) . CATALOG_VERSION ,
+} or nil ,
 } )
 return 0
 end
 local style = ansi . style ( io . stdout )
-local out = { style . strong ( entry . code ) .. "  " .. entry . summary , "" , }
-for _ , line in ipairs ( spec . wrap ( entry . rule , 79 ) ) do
+local out = { style . strong ( display . code ) .. "  " .. display . summary , "" , }
+for _ , line in ipairs ( spec . wrap ( display . rule , 79 ) ) do
 out [ # out + 1 ] = line
+end
+if display . repair then
+out [ # out + 1 ] = ""
+out [ # out + 1 ] = ansi . forSeverity ( style , "help" ) ( "Repair: " ) .. display . repair
 end
 
 
@@ -37646,29 +47632,29 @@ out [ # out + 1 ] = line == "" and "" or ( "    " .. line )
 end
 end
 
-local wrong , right = entry . wrong , entry . right
+local wrong , right = display . wrong , display . right
 if wrong then
 quote ( ansi . forSeverity ( style , "error" ) ( "Reports it:" ) , wrong )
 end
 if right then
 quote ( ansi . forSeverity ( style , "help" ) ( "Does not:" ) , right )
 end
-if entry . strict then
+if display . strict then
 out [ # out + 1 ] = ""
 out [ # out + 1 ] = style . faint ( "Reported only under --strict." )
 end
-if entry . family then
+if display . family then
 out [ # out + 1 ] = ""
 out [
 # out + 1
 ] = style . faint ( "No worked example is recorded for this code; " .. "the rule above is its family's." )
 end
-if # entry . related > 0 then
+if # display . related > 0 then
 out [ # out + 1 ] = ""
-out [ # out + 1 ] = style . faint ( "Related: " ) .. table . concat ( entry . related , ", " )
+out [ # out + 1 ] = style . faint ( "Related: " ) .. table . concat ( display . related , ", " )
 end
 out [ # out + 1 ] = ""
-out [ # out + 1 ] = style . faint ( "Reference: " ) .. entry . docs
+out [ # out + 1 ] = style . faint ( "Reference: " ) .. display . docs
 io . write ( table . concat ( out , "\n" ) , "\n" )
 
 return 0
@@ -38293,12 +48279,22 @@ local spec = require ( "nupp.compiler.cli.spec" )
 local command = spec . command {
 name = "import-c" ,
 summary = "Generate typed Nupp bindings from a C header" ,
-usage = { "nupp import-c [-o FILE] [-l NAME|--lib NAME] [--format text|json]" .. " <header.h>" } ,
+usage = {
+"nupp import-c [-o FILE] [-l NAME|--lib NAME] [--bridge-out FILE] [--inspect]"
+.. " [--format text|json] <header.h>"
+} ,
 options = require (
 "nupp.compiler.cli.options"
 ) . join (
 { name = "-o" , value = "FILE" , key = "out" , help = "Write the generated module to FILE" } ,
 { names = { "-l" , "--lib" } , value = "NAME" , key = "lib" , help = "Name the native library loaded by the bindings" } ,
+{
+name = "--bridge-out" ,
+value = "FILE" ,
+key = "bridgeOut" ,
+help = "Emit C wrappers for eligible static inline functions"
+} ,
+{ name = "--inspect" , key = "inspect" , help = "Report declaration dispositions without writing output" } ,
 require ( "nupp.compiler.cli.options" ) . format ( )
 ) ,
 schema = {
@@ -38316,6 +48312,11 @@ description = "What the header contained that the bindings "
 .. "could not represent. Present whether or not it "
 .. "succeeded; a warning is not a failure."
 } ,
+bridgeOutput = { type = "string" } ,
+direct = { type = "integer" } ,
+bridged = { type = "integer" } ,
+skipped = { type = "integer" } ,
+dispositions = { type = "array" , items = { type = "object" } } ,
 } ,
 required = { "ok" , "warnings" } ,
 } ,
@@ -38330,7 +48331,10 @@ local header = paths [ 1 ]
 local asJson = parsed . values . format == "json"
 local reportMod = require ( "nupp.compiler.cli.report" )
 local importc = require ( "nupp.compiler.importc" )
-local text , warnings = importc . import ( header , { lib = parsed . values . lib } )
+local text , warnings , details = importc . import ( header , {
+lib = parsed . values . lib ,
+bridge = parsed . values . bridgeOut ~= nil ,
+} )
 local function fail ( )
 if asJson then
 reportMod . write ( { ok = false , warnings = warnings } )
@@ -38351,6 +48355,41 @@ for _ , warning in ipairs ( warnings ) do
 io . stderr : write ( "nupp: warning: " .. warning .. "\n" )
 end
 end
+if parsed . values . inspect then
+if asJson then
+reportMod . write ( {
+ok = true ,
+warnings = warnings ,
+direct = details and details . direct or 0 ,
+bridged = details and details . bridged or 0 ,
+skipped = details and details . skipped or 0 ,
+dispositions = details and details . dispositions or { } ,
+} )
+else
+io . write (
+(
+"direct %d, bridged %d, skipped %d\n"
+) : format (
+details and details . direct or 0 ,
+details and details . bridged or 0 ,
+details and details . skipped or 0
+)
+)
+end
+
+return 0
+end
+
+local bridgeOut = parsed . values . bridgeOut
+if bridgeOut and details and details . bridgeSource then
+local bridgeHandle , bridgeErr = io . open ( bridgeOut , "wb" )
+if not bridgeHandle then
+warnings [ # warnings + 1 ] = tostring ( bridgeErr )
+return fail ( )
+end
+bridgeHandle : write ( details . bridgeSource )
+bridgeHandle : close ( )
+end
 local out = parsed . values . out or ( ( header : match ( "([^/\\]+)%.h$" ) or "out" ) .. ".nupp" )
 local handle , writeErr = io . open ( out , "wb" )
 if not handle then
@@ -38364,7 +48403,16 @@ end
 handle : write ( text )
 handle : close ( )
 if asJson then
-reportMod . write ( { ok = true , output = out , warnings = warnings } )
+reportMod . write ( {
+ok = true ,
+output = out ,
+bridgeOutput = bridgeOut and details and details . bridgeSource and bridgeOut or nil ,
+warnings = warnings ,
+direct = details and details . direct or 0 ,
+bridged = details and details . bridged or 0 ,
+skipped = details and details . skipped or 0 ,
+dispositions = details and details . dispositions or { } ,
+} )
 else
 io . write ( out .. "\n" )
 end
@@ -39196,6 +49244,41 @@ required = { "title" , "edits" } ,
 required = { "actions" } ,
 }
 ) ,
+[
+"trace-check"
+] = operationSpec (
+"trace-check" ,
+"Check the function at a position for LuaJIT trace blockers" ,
+"nupp lsp trace-check [options] <file> <line> <column>" ,
+{ } ,
+{
+type = "object" ,
+properties = {
+functionName = { type = "string" } ,
+contract = { type = "string" } ,
+range = reportMod . RANGE ,
+findings = {
+type = "array" ,
+items = {
+type = "object" ,
+properties = {
+reason = { type = "string" } ,
+class = { type = "string" } ,
+message = { type = "string" } ,
+help = { type = "string" } ,
+callPath = { type = "array" , items = { type = "string" } } ,
+range = reportMod . RANGE ,
+} ,
+required = { "reason" , "class" } ,
+} ,
+} ,
+traceProfile = { type = "object" } ,
+reasonCatalog = { type = "object" } ,
+addContract = { type = "object" , properties = { range = reportMod . RANGE , newText = { type = "string" } } , } ,
+} ,
+required = { "findings" } ,
+}
+) ,
 }
 
 local command = spec . command {
@@ -39210,6 +49293,7 @@ usage = {
 "nupp lsp symbols [options] [--file FILE] [pattern]" ,
 "nupp lsp rename [options] [-w|--write] <file> <line> <column> <new-name>" ,
 "nupp lsp actions [options] [--only quickfix|refactor] <file> <line> <column>" ,
+"nupp lsp trace-check [options] <file> <line> <column>" ,
 } ,
 universal = false ,
 options = {
@@ -39864,6 +49948,61 @@ end
 return true
 end
 
+local function runTraceCheck ( client , opts )
+local path , _ , position , err = target ( client , opts , 3 )
+if not path then
+return nil , err
+end
+local result , requestErr = client . request ( "$/nupp/traceCheck" , positionParams ( path , position ) )
+if requestErr then
+return nil , requestErr
+end
+local value = { findings = jsonArray ( { } ) }
+if result and result ~= json . null then
+value . functionName = result . name
+value . contract = result . contract
+value . range = result . range and rangeValue ( client , path , result . range ) or nil
+value . traceProfile = result . traceProfile
+value . reasonCatalog = result . reasonCatalog
+value . addContract = result . addContract and {
+range = rangeValue ( client , path , result . addContract . range ) ,
+newText = result . addContract . newText ,
+} or nil
+for _ , finding in ipairs ( result . findings or { } ) do
+value . findings [
+# value . findings + 1
+] = {
+reason = finding . reason ,
+class = finding . class ,
+message = finding . message ,
+help = finding . help ,
+callPath = jsonArray ( finding . callPath or { } ) ,
+range = finding . range and rangeValue ( client , path , finding . range ) or nil ,
+}
+end
+end
+if opts . format == "json" then
+jsonOutput ( value )
+elseif not value . functionName then
+io . write ( "No checked function at that position\n" )
+elseif # value . findings == 0 then
+io . write ( value . functionName .. ": no catalogued trace blockers or risks\n" )
+else
+io . write (
+( "%s: %d trace finding%s\n" ) : format ( value . functionName , # value . findings , # value . findings == 1 and "" or "s" )
+)
+for _ , finding in ipairs ( value . findings ) do
+local pathText = # finding . callPath > 1 and " via " .. table . concat ( finding . callPath , " -> " ) or ""
+io . write ( ( "  %s %s%s: %s\n" ) : format ( finding . class , finding . reason , pathText , finding . message or "" ) )
+if finding . help then
+io . write ( "    help: " .. finding . help .. "\n" )
+end
+end
+end
+
+return true
+end
+
 local OPERATIONS = {
 inspect = runInspect ,
 definition = runDefinition ,
@@ -39871,6 +50010,7 @@ references = runReferences ,
 symbols = runSymbols ,
 rename = runRename ,
 actions = runActions ,
+[ "trace-check" ] = runTraceCheck ,
 }
 
 local function dispatch ( args )
@@ -40430,7 +50570,7 @@ summary = "List or print a focused Nupp reference chapter" ,
 usage = { "nupp reference [language|cli|all] [--format markdown|skill|json] [-o PATH]" } ,
 positionals = { { name = "chapter" , choices = { "language" , "cli" , "all" } } } ,
 intro = [[With no chapter, lists the available focused references. `all` is the
-complete language reference, around four thousand tokens, so it fits in a prompt
+complete language reference, around fifteen thousand tokens, meant to be pasted
 whole.
 
   nupp reference cli
@@ -40929,7 +51069,7 @@ return setmetatable({ spec =  command ,  raw =  true ,  run =  run }, spec.Handl
 
 end
 package.preload["nupp.compiler.cli.run"] = function(...)
-_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath);
+_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath) local function __nuppLazy(target,name,loader)local meta=getmetatable(target)or{};local loaders=meta.__nuppLoaders;if not loaders then loaders={};local prior=meta.__index;meta.__nuppLoaders=loaders;meta.__index=function(t,k)local load=loaders[k];if load then local value=load(k);loaders[k]=nil;if value==nil then value=rawget(t,k)else rawset(t,k,value)end;return value end;if type(prior)=="function"then return prior(t,k)elseif prior then return prior[k]end end;setmetatable(target,meta)end;if name~=nil and rawget(target,name)==nil and loaders[name]==nil then loaders[name]=loader end end local function __nuppLoadJSON()local source=require("cjson");local aliases={EMPTY_ARRAY="empty_array",ARRAY_MT="array_mt",EMPTY_ARRAY_MT="empty_array_mt",encodeEmptyTableAsObject="encode_empty_table_as_object",decodeArrayWithArrayMt="decode_array_with_array_mt",encodeSparseArray="encode_sparse_array",encodeMaxDepth="encode_max_depth",decodeMaxDepth="decode_max_depth",encodeNumberPrecision="encode_number_precision",encodeKeepBuffer="encode_keep_buffer",encodeInvalidNumbers="encode_invalid_numbers",decodeInvalidNumbers="decode_invalid_numbers",encodeEscapeForwardSlash="encode_escape_forward_slash"};local function adopt(target,json)target.encodeJSON=json.encode;target.decodeJSON=json.decode;target.NULL=json.null;for public,name in pairs(aliases)do target[public]=json[name]end;return target end;local json=adopt({},source);json.newJSON=function()return adopt({},source.new())end;return json end __nuppLazy(__nuppData,"json",__nuppLoadJSON);
 
 
 
@@ -40952,7 +51092,7 @@ name = "run" ,
 summary = "Compile and run a Nupp or Lua program" ,
 usage = {
 "nupp run [--strict] [-O<n>] [--watch] [--profile[=MS]] [--profile-out PATH]" ,
-"         [--jit-aborts[=PATH]] <file> [args...]" ,
+"         [--jit-aborts[=PATH]] [--json] <file> [args...]" ,
 } ,
 stopAtPositional = true ,
 options = optionsMod . join (
@@ -40971,8 +51111,55 @@ name = "--jit-aborts" ,
 value = "PATH" ,
 form = "optional" ,
 help = "Record where the JIT gave up (default jit-aborts.csv)"
-}
+} ,
+{ name = "--json" , help = "Write --jit-aborts as structured JSON instead of CSV" }
 ) ,
+schema = {
+type = "object" ,
+description = "Normalized LuaJIT trace aborts observed while one program ran." ,
+properties = {
+durationSec = { type = "number" } ,
+totalAborts = { type = "integer" } ,
+blacklisted = { type = "integer" } ,
+traceProfile = {
+type = "object" ,
+properties = {
+id = { type = "string" } ,
+luajitRevision = { type = "string" } ,
+luajitVersion = { type = "integer" } ,
+architecture = { type = "string" } ,
+operatingSystem = { type = "string" } ,
+enabledRecorderFeatures = { type = "array" , items = { type = "string" } } ,
+bytecodeSchema = { type = "string" } ,
+supported = { type = "boolean" } ,
+} ,
+required = { "id" , "luajitRevision" , "architecture" , "operatingSystem" , "bytecodeSchema" } ,
+} ,
+reasonCatalog = {
+type = "object" ,
+properties = { id = { type = "string" } , version = { type = "integer" } } ,
+required = { "id" , "version" } ,
+} ,
+sites = {
+type = "array" ,
+items = {
+type = "object" ,
+properties = {
+severity = { type = "string" , enum = { "blacklist" , "warn" , "info" } } ,
+count = { type = "integer" } ,
+reason = { type = "string" } ,
+reasonId = { type = "string" } ,
+class = { type = "string" , enum = { "blocker" , "risk" , "stop" } } ,
+rawReason = { type = "string" } ,
+location = { type = "string" } ,
+zone = { type = "string" } ,
+} ,
+required = { "severity" , "count" , "reason" , "reasonId" , "class" , "rawReason" , "location" , "zone" } ,
+} ,
+} ,
+} ,
+required = { "durationSec" , "totalAborts" , "blacklisted" , "traceProfile" , "reasonCatalog" , "sites" } ,
+} ,
 detail = [[Program arguments are passed to the loaded chunk. Use '--' before a file name
 that starts with a dash.
 
@@ -41022,10 +51209,15 @@ return command : usageError ( "--profile-out names where --profile writes, " .. 
 end
 local profileOut = values . profileOut or "profile.out"
 local tracingAborts = values . jitAborts ~= nil
+if values . json and not tracingAborts then
+return command : usageError ( "--json describes --jit-aborts, which was not asked for" )
+end
 if values . jitAborts == "" then
 return command : usageError ( "--jit-aborts= requires a file name" )
 end
-local abortsOut = type ( values . jitAborts ) == "string" and values . jitAborts or "jit-aborts.csv"
+local abortsOut = type (
+values . jitAborts
+) == "string" and values . jitAborts or values . json and "jit-aborts.json" or "jit-aborts.csv"
 
 local path = positional [ 1 ]
 if not path then
@@ -41245,7 +51437,39 @@ io . stderr : write (
 )
 end
 if tracing then
-local summary = tracing : stop ( abortsOut )
+local summary = tracing : stop ( values . json and nil or abortsOut )
+if values . json then
+local sites = { }
+for _ , site in ipairs ( summary . sites ) do
+sites [
+# sites + 1
+] = {
+severity = site . severity ,
+count = site . count ,
+reason = site . reason ,
+reasonId = site . reasonId ,
+class = site . reasonClass ,
+rawReason = site . rawReason ,
+location = site . location ,
+zone = site . zonePath ,
+}
+end
+local document = {
+durationSec = summary . durationSec ,
+totalAborts = summary . totalAborts ,
+blacklisted = summary . blacklisted ,
+traceProfile = summary . traceProfile ,
+reasonCatalog = { id = summary . reasonCatalogId , version = summary . reasonCatalogVersion , } ,
+sites = sites ,
+}
+local codec = require ( "cjson" ) . new ( )
+codec . encode_empty_table_as_object ( false )
+local wrote , writeErr = require ( "nupp.compiler.fs" ) . writeFile ( abortsOut , codec . encode ( document ) .. "\n" )
+if not wrote then
+io . stderr : write ( "nupp: " .. tostring ( writeErr ) .. "\n" )
+return 1
+end
+end
 io . stderr : write (
 (
 "nupp: %d trace aborts, %d blacklisted, written to " .. "%s\n"
@@ -46064,6 +56288,15 @@ local cst = { }
 
 
 
+
+
+
+
+
+
+
+
+
 cst.Chunk = {} cst.Chunk.__index = cst.Chunk
 
 
@@ -47168,6 +57401,7 @@ cst.SatisfiesDecl = {} cst.SatisfiesDecl.__index = cst.SatisfiesDecl
 
 
 
+
 cst.ConstructorDecl = {} cst.ConstructorDecl.__index = cst.ConstructorDecl
 
 
@@ -48066,7 +58300,7 @@ cst . isToken = isToken
 
 local OWNERSHIP_INTRINSICS
 
-= { attemptAll = true , borrow = true , borrowFrom = true , partition = true , pin = true , }
+= { attemptAll = true , borrow = true , borrowFrom = true , partition = true , region = true , pin = true , }
 
 
 
@@ -50186,6 +60420,9 @@ local THEME = [[
 .nuppdoc-search-button{display:inline-flex;width:min(190px,18vw);min-width:0;min-height:32px;align-items:center;justify-content:flex-start;gap:.35rem;margin:0;padding:.25rem .5rem;color:var(--nuppdoc-text-muted);border:1px solid var(--nuppdoc-border);border-radius:6px;background:var(--nuppdoc-background-alt);box-shadow:none;font-size:.76rem;cursor:pointer}.nuppdoc-search-button:hover{color:var(--nuppdoc-text);border-color:var(--nuppdoc-text-muted)}.nuppdoc-search-button kbd{margin-left:auto;padding:.06rem .28rem;color:var(--nuppdoc-text-muted);border:1px solid var(--nuppdoc-border);border-radius:4px;background:transparent;font-size:.62rem}.nuppdoc-search-dialog{width:min(94vw,680px);max-width:none;padding:0;border:1px solid var(--nuppdoc-border);border-radius:12px;background:var(--nuppdoc-background);color:var(--nuppdoc-text);box-shadow:0 24px 80px rgb(0 0 0 / 28%)}.nuppdoc-search-dialog::backdrop{background:rgb(0 0 0 / 46%);backdrop-filter:blur(3px)}.nuppdoc-search-panel{margin:0;padding:0}.nuppdoc-search-panel>header{display:flex;align-items:center;gap:.65rem;margin:0;padding:.8rem;border-bottom:1px solid var(--nuppdoc-border);background:transparent}.nuppdoc-search-panel label{display:flex;flex:1;align-items:center;gap:.5rem;margin:0}.nuppdoc-search-panel input{width:100%;height:42px;margin:0;padding:0 .75rem;color:var(--nuppdoc-text);border:1px solid var(--nuppdoc-accent);border-radius:7px;background:var(--nuppdoc-background);box-shadow:0 0 0 3px var(--nuppdoc-accent-soft)}.nuppdoc-search-panel [data-nuppdoc-search-close]{width:auto;margin:0;padding:.32rem .5rem;color:var(--nuppdoc-text-muted);border:1px solid var(--nuppdoc-border);border-radius:5px;background:var(--nuppdoc-background-alt);box-shadow:none;font-size:.72rem;cursor:pointer}.nuppdoc-search-results{display:grid;overflow:auto;max-height:min(60vh,520px);gap:.35rem;padding:.65rem}.nuppdoc-search-results a{display:grid;gap:.15rem;padding:.7rem .8rem;color:var(--nuppdoc-text);border:1px solid transparent;border-radius:7px;text-decoration:none}.nuppdoc-search-results a:hover,.nuppdoc-search-results a:focus{border-color:var(--nuppdoc-border);background:var(--nuppdoc-accent-soft)}.nuppdoc-search-results strong{font-size:.9rem}.nuppdoc-search-results small{overflow:hidden;color:var(--nuppdoc-text-faint);font-size:.72rem;text-overflow:ellipsis;white-space:nowrap}.nuppdoc-search-empty{margin:0;padding:1.5rem;color:var(--nuppdoc-text-muted);text-align:center}
 .nuppdoc-mobile-nav-toggle,.nuppdoc-sidebar-backdrop{display:none}.nuppdoc-page-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-top:4rem;padding-top:1.5rem;border-top:1px solid var(--nuppdoc-border)}.nuppdoc-page-nav a{display:flex;flex-direction:column;padding:1rem;color:var(--nuppdoc-text);border:1px solid var(--nuppdoc-border);border-radius:10px;text-decoration:none}.nuppdoc-page-nav a:hover{border-color:var(--nuppdoc-accent);background:var(--nuppdoc-background-alt)}.nuppdoc-page-nav-next{grid-column:2;text-align:right}.nuppdoc-page-nav-label{color:var(--nuppdoc-text-faint);font-size:.68rem;font-weight:650;text-transform:uppercase;letter-spacing:.05em}.nuppdoc-page-nav-title{color:var(--nuppdoc-accent);font-size:.85rem;font-weight:650}
 @media(max-width:760px){.nuppdoc-panel-toggle{display:none}.nuppdoc-mobile-nav-toggle{display:grid}.nuppdoc-search-button span:nth-child(2),.nuppdoc-search-button kbd{display:none}.nuppdoc-search-button{width:34px;justify-content:center}.nuppdoc-home-content{width:auto;padding:3rem 1.25rem 4rem}.nuppdoc-hero-copy h1{font-size:4rem}.nuppdoc-hero-text{font-size:1.2rem}.nuppdoc-hero-main.has-image{grid-template-columns:1fr}.nuppdoc-hero-starburst{width:min(78vw,340px)}.nuppdoc-features{grid-template-columns:1fr}.nuppdoc-sidebar,.nuppdoc-shell.is-sidebar-collapsed>.nuppdoc-sidebar{position:fixed;z-index:42;top:var(--nuppdoc-header-height);bottom:0;left:0;width:min(86vw,var(--nuppdoc-sidebar-width));max-height:none;padding:1.25rem 1rem 2rem;border-right:1px solid var(--nuppdoc-border);border-bottom:0;box-shadow:0 10px 30px rgba(0,0,0,.2);opacity:1;pointer-events:auto;transform:translateX(-105%);transition:transform 180ms ease}.nuppdoc-sidebar>ul{display:block;overflow:visible}.nuppdoc-sidebar-section ul{display:block;overflow:visible}.is-mobile-nav-open .nuppdoc-sidebar{transform:translateX(0)}.nuppdoc-sidebar-backdrop{position:fixed;z-index:41;inset:var(--nuppdoc-header-height) 0 0;display:block;width:100%;height:auto;padding:0;border:0;background:rgba(0,0,0,.38);opacity:0;pointer-events:none;transition:opacity 180ms ease}.is-mobile-nav-open .nuppdoc-sidebar-backdrop{opacity:1;pointer-events:auto}.is-mobile-nav-open{overflow:hidden}.nuppdoc-page-nav{grid-template-columns:1fr}.nuppdoc-page-nav-next{grid-column:1}}
+@media(max-width:760px){.nuppdoc-content{font-size:1rem}}
+.nuppdoc-mobile-outline-toggle,.nuppdoc-outline-backdrop{display:none}
+@media(max-width:760px){.nuppdoc-mobile-outline-toggle{display:grid}.nuppdoc-outline,.nuppdoc-shell.is-outline-collapsed>.nuppdoc-outline{position:fixed;z-index:42;top:var(--nuppdoc-header-height);right:0;bottom:0;display:block;width:min(86vw,320px);max-height:none;padding:1.25rem 1rem 2rem;border:0;border-left:1px solid var(--nuppdoc-border);background:var(--nuppdoc-background-alt);box-shadow:0 10px 30px rgba(0,0,0,.2);opacity:1;pointer-events:auto;transform:translateX(105%);transition:transform 180ms ease}.is-mobile-outline-open .nuppdoc-outline{transform:translateX(0)}.nuppdoc-outline-backdrop{position:fixed;z-index:41;inset:var(--nuppdoc-header-height) 0 0;display:block;width:100%;height:auto;padding:0;border:0;background:rgba(0,0,0,.38);opacity:0;pointer-events:none;transition:opacity 180ms ease}.is-mobile-outline-open .nuppdoc-outline-backdrop{opacity:1;pointer-events:auto}}
 ]]
 
 local SCRIPT = [[
@@ -50251,8 +60488,29 @@ local SCRIPT = [[
     sidebar?.addEventListener("click", (event) => {
         if (event.target.closest("a")) closeMobileNav();
     });
+
+    const outlinePanel = document.querySelector(".nuppdoc-outline");
+    const mobileOutlineToggle = document.querySelector("[data-mobile-outline-toggle]");
+    const closeMobileOutline = () => {
+        document.body.classList.remove("is-mobile-outline-open");
+        mobileOutlineToggle?.setAttribute("aria-expanded", "false");
+    };
+    mobileOutlineToggle?.addEventListener("click", () => {
+        const open = !document.body.classList.contains("is-mobile-outline-open");
+        closeMobileNav();
+        document.body.classList.toggle("is-mobile-outline-open", open);
+        mobileOutlineToggle.setAttribute("aria-expanded", String(open));
+    });
+    document.querySelector("[data-mobile-outline-close]")
+        ?.addEventListener("click", closeMobileOutline);
+    outlinePanel?.addEventListener("click", (event) => {
+        if (event.target.closest("a")) closeMobileOutline();
+    });
     addEventListener("keydown", (event) => {
-        if (event.key === "Escape") closeMobileNav();
+        if (event.key === "Escape") {
+            closeMobileNav();
+            closeMobileOutline();
+        }
     });
 
     const searchDialog = document.querySelector(".nuppdoc-search-dialog");
@@ -53782,7 +64040,7 @@ end
 
 local function outline ( items )
 local out = {
-'<aside class="nuppdoc-outline" aria-label="On this page">'
+'<aside class="nuppdoc-outline" id="nuppdoc-outline" aria-label="On this page">'
 .. '<div class="nuppdoc-outline-title">On this page</div><ol>'
 }
 out [ # out + 1 ] = outlineEntries ( items or { } )
@@ -54023,6 +64281,7 @@ local home = layout == "home"
 local shellClass = home and "nuppdoc-shell nuppdoc-home-shell" or "nuppdoc-shell"
 local contentClass = home and "nuppdoc-content nuppdoc-home-content" or "nuppdoc-content"
 local actions = { }
+local mobileOutlineAction = ""
 if not home then
 actions [
 # actions + 1
@@ -54030,6 +64289,12 @@ actions [
 .. ' type="button" data-mobile-nav-toggle aria-controls="nuppdoc-sidebar"'
 .. ' aria-expanded="false" aria-label="Open page navigation"'
 .. ' title="Open page navigation">'
+.. ICONS . menu
+.. '</button>'
+mobileOutlineAction = '<button class="nuppdoc-icon-link nuppdoc-mobile-outline-toggle"'
+.. ' type="button" data-mobile-outline-toggle aria-controls="nuppdoc-outline"'
+.. ' aria-expanded="false" aria-label="Open table of contents"'
+.. ' title="Open table of contents">'
 .. ICONS . menu
 .. '</button>'
 actions [
@@ -54064,7 +64329,13 @@ actions [
 # actions + 1
 ] = '<button class="nuppdoc-icon-link" type="button"'
 .. ' title="Toggle theme" aria-label="Toggle theme" data-theme-toggle>◐</button>'
-local side = home and "" or sidebar ( modules , current , prefix , pages , route )
+local side = home and "" or sidebar (
+modules ,
+current ,
+prefix ,
+pages ,
+route
+)
 local right = home and "" or outline ( items )
 local search = '<button class="nuppdoc-search-button" type="button"'
 .. ' data-nuppdoc-search aria-label="Search documentation">'
@@ -54106,11 +64377,13 @@ prefix
 .. 'http://nupp-lang.org/modules/nupp/index.html">API</a><a href="/playground/">Playground</a></div><div class="nuppdoc-actions">'
 .. table . concat (
 actions
-) .. search .. '</div></nav></header>' .. (
+) .. search .. mobileOutlineAction .. '</div></nav></header>' .. (
 home
 and ""
 or '<button class="nuppdoc-sidebar-backdrop" type="button"'
 .. ' data-mobile-nav-close aria-label="Close page navigation"></button>'
+.. '<button class="nuppdoc-outline-backdrop" type="button"'
+.. ' data-mobile-outline-close aria-label="Close table of contents"></button>'
 ) .. '<div class="' .. shellClass .. '">' .. side .. '<main class="' .. contentClass .. '">' .. (
 home and "" or breadcrumbs ( route , title , pages , prefix )
 ) .. body .. (
@@ -55009,6 +65282,7 @@ local fs = require ( "nupp.compiler.fs" )
 local bundledMod = require ( "nupp.compiler.bundled" )
 
 local envMod = { }
+
 
 
 
@@ -56598,11 +66872,13 @@ local BUNDLED = {
 
 local BUNDLED_SOURCE = {
 [ "nupp.resources" ] = "/nupp/resources.nupp" ,
+[ "nupp.dynamic" ] = "/nupp/dynamic.nupp" ,
 [ "nupp.derive" ] = "/nupp/derive.nupp" ,
 [ "nupp.zone" ] = "/nupp/zone.nupp" ,
 [ "nupp.profile" ] = "/nupp/profile.nupp" ,
 [ "nupp.span" ] = "/nupp/span.nupp" ,
 [ "nupp.heap" ] = "/nupp/heap.nupp" ,
+[ "nupp.soa" ] = "/nupp/soa.nupp" ,
 [ "nupp.suspension" ] = "/nupp/suspension.nupp" ,
 [ "nupp.io.process" ] = "/nupp/io/process.nupp" ,
 [ "nupp.io.processtypes" ] = "/nupp/io/processtypes.nupp" ,
@@ -57427,6 +67703,131 @@ related = { "NUPP2602" , "NUPP2603" , "NUPP2605" } ,
 docs = "docs/ownership.md#generic-preservation" ,
 } ,
 {
+code = "NUPP2607" ,
+summary = "Shared and exclusive regions overlap incompatibly" ,
+rule = "A live exclusive region must be disjoint from every other live "
+.. "shared or exclusive region. Fixed sibling fields and distinct proven "
+.. "indexes are disjoint; a parent, unknown index, or unproved range "
+.. "overlaps conservatively." ,
+wrong = "local function pair(exclusive a: table, exclusive b: table): nil end\n"
+.. "local value = {}\npair(value, value)\n" ,
+right = "local function pair(exclusive a: table, exclusive b: table): nil end\n" .. "pair({}, {})\n" ,
+related = { "NUPP2602" , "NUPP2608" , "NUPP2609" } ,
+docs = "docs/ownership.md#regions-and-loop-carried-capabilities" ,
+} ,
+{
+code = "NUPP2608" ,
+summary = "A rooted value escapes its permitted lifetime" ,
+rule = "A borrowed or scoped value may leave its scope only through an "
+.. "explicit result relation whose named roots outlive the result. It may "
+.. "not be returned, stored, captured, or erased without that relation." ,
+wrong = "local function leak(borrows value: table): table\n" .. "    return borrow(value)\nend\nreturn leak\n" ,
+right = "local function view(borrows value: table): table borrows (value)\n"
+.. "    return borrow(value)\nend\nreturn view\n" ,
+related = { "NUPP2603" , "NUPP2607" , "NUPP2611" } ,
+docs = "docs/ownership.md#borrowing-and-pinning" ,
+} ,
+{
+code = "NUPP2609" ,
+summary = "A loop back edge changes capability state unsafely" ,
+rule = "Every repeatable back edge must restore the loop header's live "
+.. "obligations and region loans. An iteration-local borrow must end before "
+.. "the edge, and an outer affine value cannot be consumed only on a "
+.. "possibly repeating path." ,
+wrong = "local record Resource\nend\n"
+.. "local function close(takes value: Resource): nil\nend\n"
+.. "local function open(): affine(Resource, close) return new Resource() end\n"
+.. "local function run(again: boolean): nil\n"
+.. "    local value = open()\n"
+.. "    while again do\n        drop(value)\n    end\nend\nreturn run\n" ,
+right = "local record Resource\nend\n"
+.. "local function close(takes value: Resource): nil\nend\n"
+.. "local function open(): affine(Resource, close) return new Resource() end\n"
+.. "local function run(again: boolean): nil\n"
+.. "    local value = open()\n"
+.. "    if again then\n        print('once')\n    end\n"
+.. "    drop(value)\nend\nreturn run\n" ,
+related = { "NUPP2601" , "NUPP2603" , "NUPP2607" } ,
+docs = "docs/ownership.md#regions-and-loop-carried-capabilities" ,
+} ,
+{
+code = "NUPP2610" ,
+summary = "A public capability contract is implicit" ,
+rule = "An exported parameter or result that may carry a cleanup, pin, "
+.. "retention, or rooted view must state its mode or result relation. "
+.. "Ordinary public values remain unannotated." ,
+wrong = "local m = {}\nfunction m.forward<T>(value: T): T\n" .. "    return value\nend\nreturn m\n" ,
+right = "local m = {}\nfunction m.forward<T>(takes value: T): T preserves value\n"
+.. "    return value\nend\nreturn m\n" ,
+related = { "NUPP2606" , "NUPP2611" } ,
+docs = "docs/ownership.md#public-capability-contracts" ,
+} ,
+{
+code = "NUPP2611" ,
+summary = "A dynamic boundary would erase a live capability" ,
+rule = "A value carrying an obligation, root, exclusive loan, pin, or "
+.. "foreign retention cannot be converted to any or passed to untyped Lua. "
+.. "Keep the boundary typed, enroll a self-contained value in "
+.. "nupp.dynamic, or use an explicit unsafe release." ,
+wrong = "local function erase(value: affine(table)): any\n    return value\nend\nreturn erase\n" ,
+right = "local function erase(takes value: affine(table)): any\n"
+.. "    return unsafe release value\nend\nreturn erase\n" ,
+related = { "NUPP2603" , "NUPP2608" , "NUPP2612" } ,
+docs = "docs/ownership.md#dynamic-boundaries" ,
+} ,
+{
+code = "NUPP2612" ,
+summary = "A dynamic-store value is not self-contained" ,
+rule = "nupp.dynamic accepts only capabilities it can discharge without "
+.. "outside state. Transfer-only obligations, external roots, outstanding "
+.. "exclusive loans, and unmatched foreign retentions cannot be enrolled." ,
+wrong = "local dynamic = require('nupp.dynamic')\n"
+.. "local record Resource\n    value: integer\nend\n"
+.. "local function begin(): affine(Resource) "
+.. "return new Resource(value = 1) end\n"
+.. "local store = dynamic.newStore()\n"
+.. "local handle = store:put(begin())\ndrop(store)\nreturn handle\n" ,
+right = "local dynamic = require('nupp.dynamic')\n"
+.. "local record Resource\nend\n"
+.. "local function close(takes value: Resource): nil\nend\n"
+.. "local function open(): affine(Resource, close) return new Resource() end\n"
+.. "local store = dynamic.newStore()\nstore:put(open())\ndrop(store)\n" ,
+related = { "NUPP2608" , "NUPP2611" , "NUPP2614" } ,
+docs = "docs/ownership.md#dynamic-boundaries" ,
+} ,
+{
+code = "NUPP2613" ,
+summary = "A dynamic handle has the wrong type policy" ,
+rule = "Recovering an erased dynamic handle requires the same canonical "
+.. "representation and cleanup policy that were recorded by put. A name or "
+.. "cast cannot substitute for that runtime check." ,
+wrong = "local dynamic = require('nupp.dynamic')\n"
+.. "local record File\nend\nlocal record Socket\nend\n"
+.. "local function close(takes value: File): nil\nend\n"
+.. "local function open(): affine(File, close) return new File() end\n"
+.. "local store = dynamic.newStore()\nlocal handle = store:put(open())\n"
+.. "local erased = dynamic.erase(handle)\n"
+.. "local recovered = dynamic.recover(erased, Socket)\n" ,
+right = "local dynamic = require('nupp.dynamic')\n"
+.. "local record File\nend\n"
+.. "local function close(takes value: File): nil\nend\n"
+.. "local function open(): affine(File, close) return new File() end\n"
+.. "local store = dynamic.newStore()\nlocal handle = store:put(open())\n"
+.. "local erased = dynamic.erase(handle)\n"
+.. "local recovered = dynamic.recover(erased, File)\n" ,
+related = { "NUPP2611" , "NUPP2614" } ,
+docs = "docs/ownership.md#dynamic-boundaries" ,
+} ,
+{
+code = "NUPP2614" ,
+summary = "A dynamic handle is stale or names a destroyed store" ,
+rule = "Taking, removing, or destroying a dynamic-store slot increments its "
+.. "generation. Every older handle fails before the stored value is read or "
+.. "its cleanup policy is selected." ,
+related = { "NUPP2612" , "NUPP2613" } ,
+docs = "docs/ownership.md#dynamic-boundaries" ,
+} ,
+{
 code = "NUPP2603" ,
 summary = "An ownership obligation is not discharged or cannot escape" ,
 rule = "An affine value must be consumed, dropped, returned under a "
@@ -57664,8 +68065,11 @@ rule = "A `constructor(self, ...)` body is what `new T(...)` runs. The "
 .. "the declaration it claims. That guarantee is the reason to "
 .. "prefer a constructor over a literal, so declaring one closes "
 .. "the literal form for that declaration. An interface builds "
-.. "nothing and cannot carry one, and there is one constructor per "
-.. "declaration until overloads arrive with intersection types." ,
+.. "nothing and cannot carry one. Constructors may be overloaded by "
+.. "parameter pack. A result annotation is the successful construction "
+.. "policy: it must be one value that erases to the record itself, such "
+.. "as `affine(T, T.destroy)`, because the body still returns the instance "
+.. "it allocated." ,
 wrong = "local record Account\n    name: string\n    balance: number\n"
 .. "\n    constructor(self, name: string)\n        self.name = name\n"
 .. "    end\nend\n\nreturn Account\n" ,
@@ -61203,6 +71607,7 @@ allByNode = setmetatable ( { } , { __mode = "k" } ) ,
 captures = { } ,
 only = hot . only ,
 structure = { } ,
+policies = { } ,
 libraries = hot . libraries or { } ,
 } or nil
 
@@ -61833,6 +72238,7 @@ e ( " end" )
 end
 
 local emit
+local soaLoopBounds = { }
 
 local function sourceLine ( node )
 if not node then
@@ -61849,6 +72255,96 @@ end
 end
 
 return nil
+end
+
+local function soaFieldTarget ( target )
+if not target or target . kind ~= "dotIndex" then
+return nil , nil
+end
+local row = target . obj
+if not row or not row . soaRow then
+return nil , nil
+end
+if target . soaField then
+return row , target . soaField . ordinal
+end
+local element = row . soaRow . element
+local wanted = target . name and target . name . text
+if element and element . tag == "nominal" and wanted then
+for ordinal , name in ipairs ( element . fieldOrder or { } ) do
+if name == wanted then
+return row , ordinal
+end
+end
+end
+
+return nil , nil
+end
+
+
+
+
+
+local function soaUncheckedRow ( row )
+local view = row and row . obj
+local index = row and row . expr
+return view ~= nil
+and view . kind == "name"
+and view . token ~= nil
+and index ~= nil
+and index . kind == "name"
+and index . token ~= nil
+and index . token . definition ~= nil
+and view . token . definition ~= nil
+and soaLoopBounds [
+index . token . definition
+] == view . token . definition
+end
+
+local function soaSlot ( view , ordinal , index , unchecked )
+if unchecked then
+return ( "%s.columns[%d][%s.offset+%s-1]" ) : format ( view , ordinal , view , index )
+end
+return ( "%s.columns[%d][%s:checkedIndex(%s)]" ) : format ( view , ordinal , view , index )
+end
+
+local function soaCountedLoop ( node )
+if node . kind ~= "fornumStmt" or not node . var or node . step then
+return nil , nil
+end
+local start = node . start
+local stop = node . stop
+local startToken = start and cst . firstToken ( start ) or nil
+if not startToken or startToken . kind ~= "number" or tonumber ( startToken . text ) ~= 1 then
+return nil , nil
+end
+if not stop
+or stop . kind ~= "dotIndex"
+or not stop . name
+or stop . name . text ~= "count"
+or not stop . obj
+or stop . obj . kind ~= "name"
+or not stop . obj . token
+then
+return nil , nil
+end
+
+return node . var . definition , stop . obj . token . definition
+end
+
+
+emitDepth . soa = { bounds = soaLoopBounds , unchecked = soaUncheckedRow , slot = soaSlot , countedLoop = soaCountedLoop , }
+
+local function emitRuntimeLayout ( spec , line , emitCtype )
+needsLayout = true
+layoutName = layoutName or reservedName ( "__nuppLayout" )
+e ( ( "%s(" ) : format ( layoutName ) , line )
+emitCtype ( )
+e ( ( ", %q, %q, %q" ) : format ( spec . name , spec . spec , spec . printed ) )
+for _ , nestedName in ipairs ( spec . nested or { } ) do
+e ( ( ", %s" ) : format ( nestedName ) )
+end
+e ( ")" )
 end
 
 
@@ -62813,6 +73309,43 @@ return
 end
 
 local kind = x . kind
+if kind == "assignStmt" and # ( x . targets or { } ) == 1 and # ( x . exprs or { } ) == 1 then
+local target = x . targets [ 1 ]
+local row , ordinal = soaFieldTarget ( target )
+if row and ordinal then
+local viewName , indexName = nextTemp ( ) , nextTemp ( )
+e ( ( "do const %s=" ) : format ( viewName ) , sourceLine ( x ) )
+emit ( row . obj )
+e ( ( "; const %s=" ) : format ( indexName ) )
+emit ( row . expr )
+e ( ( "; %s=" ) : format ( emitDepth . soa . slot ( viewName , ordinal , indexName , emitDepth . soa . unchecked ( row ) ) ) )
+emit ( x . exprs [ 1 ] )
+e ( " end" )
+return
+elseif target and target . soaRow then
+emit ( target . obj )
+e ( ":set(" , sourceLine ( x ) )
+emit ( target . expr )
+e ( "," )
+emit ( x . exprs [ 1 ] )
+e ( ")" )
+return
+end
+elseif kind == "compoundAssign" and x . target then
+local row , ordinal = soaFieldTarget ( x . target )
+if row and ordinal then
+local viewName , indexName = nextTemp ( ) , nextTemp ( )
+e ( ( "do const %s=" ) : format ( viewName ) , sourceLine ( x ) )
+emit ( row . obj )
+e ( ( "; const %s=" ) : format ( indexName ) )
+emit ( row . expr )
+local slot = emitDepth . soa . slot ( viewName , ordinal , indexName , emitDepth . soa . unchecked ( row ) )
+e ( ( "; %s %s " ) : format ( slot , x . op . kind ) , x . op . line )
+emit ( x . value )
+e ( " end" )
+return
+end
+end
 if kind == "block" and x . automaticOwners and # x . automaticOwners > 0 then
 emitChildren ( x )
 return
@@ -63259,10 +73792,19 @@ needsFfi = true
 local fields = { }
 for _ , entry in ipairs ( x . entries ) do
 if entry . kind == "fieldDecl" then
-local ct = cdefCType ( entry . type )
+
+
+
+local ct = entry . type . resolvedType and require (
+"nupp.compiler.cabi"
+) . declaration ( entry . type . resolvedType , entry . name . text , "ffi" )
+if not ct then
+local bare = cdefCType ( entry . type )
+ct = bare and ( bare .. " " .. entry . name . text ) or nil
+end
 if ct then
 local width = entry . bitWidth and " : " .. entry . bitWidth . text or ""
-fields [ # fields + 1 ] = ct .. " " .. entry . name . text .. width .. ";"
+fields [ # fields + 1 ] = ct .. width .. ";"
 else
 diag ( entry . name , "NUPP3003" , "cdef field type has no C spelling" )
 end
@@ -63661,6 +74203,30 @@ end
 e ( " end" )
 return
 
+elseif kind == "compoundAssign" and x . target and x . target . soaField then
+local target = x . target
+local row = target . obj
+local view = row and row . obj
+if view and row . expr then
+local viewName , indexName = nextTemp ( ) , nextTemp ( )
+e ( ( "do const %s=" ) : format ( viewName ) , sourceLine ( x ) )
+emit ( view )
+e ( ( "; const %s=" ) : format ( indexName ) )
+emit ( row . expr )
+local slot = emitDepth . soa . slot (
+viewName ,
+target . soaField . ordinal ,
+indexName ,
+emitDepth . soa . unchecked ( row )
+)
+e ( ( "; %s %s " ) : format ( slot , x . op . kind ) , x . op . line )
+emit ( x . value )
+e ( " end" )
+else
+emitChildren ( x )
+end
+return
+
 elseif kind == "callStmt" and x . expr and x . expr . logIntrinsic then
 
 
@@ -63809,7 +74375,7 @@ inner . ownershipMoveCleared = nil
 e ( " end" )
 return
 
-elseif kind == "callStmt" and x . expr and x . expr . automaticOwnerMoves then
+elseif kind == "callStmt" and x . expr and ( x . expr . automaticOwnerMoves or x . expr . dynamicPutCleanups ) then
 
 
 
@@ -63945,6 +74511,12 @@ else
 e ( "nil" )
 end
 e ( " end)()" )
+elseif x . ownershipIntrinsic == "region" then
+if args [ 2 ] then
+emit ( args [ 2 ] )
+else
+e ( "nil" , line )
+end
 elseif x . ownershipIntrinsic == "pin" then
 e ( "{pointer=" , line )
 if args [ 1 ] then
@@ -64099,7 +74671,28 @@ emit ( x . call )
 end
 return
 
-elseif ( kind == "call" or kind == "methodCall" ) and x . automaticOwnerMoves and not x . resourceAdoptCleanups then
+elseif kind == "call" and x . dynamicRecoverPolicy then
+
+
+
+
+local callee = x . obj
+if callee and callee . kind == "dotIndex" and callee . obj then
+emit ( callee . obj )
+e ( "._recover(" )
+local args = x . args and x . args . exprs or { }
+if args [ 1 ] then
+emit ( args [ 1 ] )
+else
+e ( "nil" )
+end
+e ( ( ",%q)" ) : format ( x . dynamicRecoverPolicy ) )
+return
+end
+
+elseif (
+kind == "call" or kind == "methodCall"
+) and x . automaticOwnerMoves and not x . resourceAdoptCleanups and not x . dynamicPutCleanups then
 
 
 
@@ -64142,6 +74735,63 @@ for _ , value in ipairs ( values ) do
 e ( "," )
 emit ( value )
 end
+end
+e ( ")" )
+return
+
+elseif kind == "methodCall" and x . dynamicPutCleanups then
+if hotState and x . dynamicTypePolicy then
+hotState . policies [ x . dynamicTypePolicy ] = true
+end
+local line = sourceLine ( x )
+local args = x . args and x . args . exprs or { }
+local activeNames , seen = { } , { }
+for _ , move in ipairs ( x . automaticOwnerMoves or { } ) do
+local activeName = activeWith ( move )
+if activeName and not seen [ activeName ] then
+seen [ activeName ] = true
+activeNames [ # activeNames + 1 ] = activeName
+end
+end
+local object , value = nextTemp ( ) , nextTemp ( )
+pluck . loweredFunction ( ( "(function(%s,%s) " ) : format ( object , value ) , line , pluck . reasons . move )
+for _ , activeName in ipairs ( activeNames ) do
+e ( ( "%s=false; " ) : format ( activeName ) )
+end
+local body = { "local __first,__suppressed=nil,0; " }
+for _ , cleanup in ipairs ( x . dynamicPutCleanups ) do
+local call = protectedCleanupCall ( cleanup , "__nuppV" , "pcall" )
+if call then
+body [
+# body + 1
+] = "do local __ok,__reason="
+.. call
+.. "; if not __ok then if __first==nil then __first=__reason "
+.. "else __suppressed=__suppressed+1 end end end; "
+end
+end
+body [
+# body + 1
+] = "if __first~=nil then if __suppressed>0 then "
+.. "error(tostring(__first)..\" (suppressed \"..tostring(__suppressed)"
+.. "..\" cleanup failure(s))\",0) else error(__first,0) end end"
+e (
+(
+"return %s:_put(%s,%s,%q)"
+) : format (
+object ,
+value ,
+pluck . declareHelper ( "__nuppDynamicCleanup" , "__nuppV" , table . concat ( body ) ) ,
+x . dynamicTypePolicy or ""
+)
+)
+e ( " end)(" )
+emit ( x . obj )
+e ( "," )
+if args [ 1 ] then
+emit ( args [ 1 ] )
+else
+e ( "nil" )
 end
 e ( ")" )
 return
@@ -64347,6 +74997,10 @@ local dispatch = pluck . hotDispatch
 local planned = dispatch and dispatch . byNode [ x ] or nil
 if dispatch and planned then
 dispatch . emit ( planned )
+for _ , registration in ipairs ( x . name and x . name . cleanupRegistrations or { } ) do
+local cleanup = registration . cleanup
+e ( ( ";%s[%q]=%s" ) : format ( cleanupRegistry ( ) , cleanup . key , cleanup . name ) , sourceLine ( x ) )
+end
 return
 end
 local body = x . body
@@ -64406,6 +75060,10 @@ break
 end
 end
 e ( "end" , endTok and endTok . line or nil )
+for _ , registration in ipairs ( x . name and x . name . cleanupRegistrations or { } ) do
+local cleanup = registration . cleanup
+e ( ( ";%s[%q]=%s" ) : format ( cleanupRegistry ( ) , cleanup . key , cleanup . name ) , sourceLine ( x ) )
+end
 return
 
 elseif kind == "funcStmt" and x . structOwner and x . memberName then
@@ -64943,11 +75601,19 @@ finishConcatBuffer ( x , endTok and endTok . line or nil )
 
 elseif kind == "whileStmt" or kind == "fornumStmt" or kind == "forinStmt" or kind == "repeatStmt" then
 local lastLine = nil
+local loopIndex , loopView = emitDepth . soa . countedLoop ( x )
+local prior = loopIndex and emitDepth . soa . bounds [ loopIndex ] or nil
 for _ , child in ipairs ( x ) do
 if child == x . body then
+if loopIndex and loopView then
+emitDepth . soa . bounds [ loopIndex ] = loopView
+end
 emitDepth . loop = emitDepth . loop + 1
 emit ( child )
 emitDepth . loop = emitDepth . loop - 1
+if loopIndex then
+emitDepth . soa . bounds [ loopIndex ] = prior
+end
 else
 emit ( child )
 end
@@ -65092,21 +75758,147 @@ else
 emitChildren ( x )
 end
 
+elseif kind == "call" and x . soaLayout and x . soaOperation then
+local moduleName = compilerModuleName ( "nupp.soa" )
+local args = x . args and x . args . exprs or { }
+local line = sourceLine ( x )
+if x . soaOperation == "allocate" then
+local elementName , countName = nextTemp ( ) , nextTemp ( )
+e (
+(
+"(function(%s,%s)return %s._allocate(%s,%s,"
+) : format ( elementName , countName , moduleName , elementName , countName ) ,
+line
+)
+emitRuntimeLayout ( x . soaLayout , line , function ( )
+e ( elementName )
+end )
+e ( ")end)(" )
+if args [ 1 ] then
+emit ( args [ 1 ] )
+else
+e ( "nil" )
+end
+e ( "," )
+if args [ 2 ] then
+emit ( args [ 2 ] )
+else
+e ( "nil" )
+end
+e ( ")" )
+else
+e ( moduleName .. "._layout(" , line )
+emitRuntimeLayout ( x . soaLayout , line , function ( )
+if args [ 1 ] then
+emit ( args [ 1 ] )
+else
+e ( "nil" )
+end
+end )
+e ( ")" )
+end
+return
+
+elseif kind == "methodCall" and x . soaFieldProjection then
+emit ( x . obj )
+e ( ( ":fieldBySlot(%d)" ) : format ( x . soaFieldProjection . ordinal ) , sourceLine ( x ) )
+return
+
+elseif kind == "dotIndex" and x . soaField then
+local row = x . obj
+local view = row and row . obj
+if view and row . expr then
+if view . kind == "name" then
+
+
+
+
+
+emit ( view )
+e ( ( ".columns[%d][" ) : format ( x . soaField . ordinal ) , sourceLine ( x ) )
+if emitDepth . soa . unchecked ( row ) then
+emit ( view )
+e ( ".offset+" )
+emit ( row . expr )
+e ( "-1]" )
+else
+emit ( view )
+e ( ":checkedIndex(" )
+emit ( row . expr )
+e ( ")]" )
+end
+else
+local viewName , indexName = nextTemp ( ) , nextTemp ( )
+e (
+(
+"(function(%s,%s)return %s.columns[%d][%s:checkedIndex(%s)] end)("
+) : format ( viewName , indexName , viewName , x . soaField . ordinal , viewName , indexName ) ,
+sourceLine ( x )
+)
+emit ( view )
+e ( "," )
+emit ( row . expr )
+e ( ")" )
+end
+else
+emitChildren ( x )
+end
+return
+
+elseif kind == "bracketIndex" and x . soaRow then
+emit ( x . obj )
+e ( ":get(" , sourceLine ( x ) )
+emit ( x . expr )
+e ( ")" )
+return
+
+elseif kind == "assignStmt" and # (
+x . targets or { }
+) == 1 and x . targets [ 1 ] and x . targets [ 1 ] . soaField and # ( x . exprs or { } ) == 1 then
+local target = x . targets [ 1 ]
+local row = target . obj
+local view = row and row . obj
+if view and row . expr then
+local viewName , indexName = nextTemp ( ) , nextTemp ( )
+e ( ( "do const %s=" ) : format ( viewName ) , sourceLine ( x ) )
+emit ( view )
+e ( ( "; const %s=" ) : format ( indexName ) )
+emit ( row . expr )
+e (
+(
+"; %s="
+) : format (
+emitDepth . soa . slot ( viewName , target . soaField . ordinal , indexName , emitDepth . soa . unchecked ( row ) )
+)
+)
+emit ( x . exprs [ 1 ] )
+e ( " end" )
+else
+emitChildren ( x )
+end
+return
+
+elseif kind == "assignStmt" and # (
+x . targets or { }
+) == 1 and x . targets [ 1 ] and x . targets [ 1 ] . soaRow and # ( x . exprs or { } ) == 1 then
+local target = x . targets [ 1 ]
+emit ( target . obj )
+e ( ":set(" , sourceLine ( x ) )
+emit ( target . expr )
+e ( "," )
+emit ( x . exprs [ 1 ] )
+e ( ")" )
+return
+
 elseif kind == "call" and x . layoutOf then
 
 
 
 
-needsLayout = true
-layoutName = layoutName or reservedName ( "__nuppLayout" )
 local line = sourceLine ( x )
-e ( ( "%s(" ) : format ( layoutName ) , line )
+emitRuntimeLayout ( x . layoutOf , line , function ( )
 emit ( x . args and x . args . exprs and x . args . exprs [ 1 ] or x . obj )
-e ( ( ", %q, %q, %q" ) : format ( x . layoutOf . name , x . layoutOf . spec , x . layoutOf . printed ) )
-for _ , nestedName in ipairs ( x . layoutOf . nested ) do
-e ( ( ", %s" ) : format ( nestedName ) )
-end
-e ( ")" )
+end )
 return
 
 elseif kind == "dotIndex" and x . compilerModule then
@@ -65309,7 +76101,8 @@ code = (
 ) : format ( carrayIndexName ) .. "error('C array index out of bounds',2) end return i end; " .. code
 end
 if needsLibs then
-code = "const __nuppLibCache = {}; const function __nuppLib(n) "
+code = "const __nuppLibCache = _G.__nuppLibCache or {}; "
+.. "_G.__nuppLibCache = __nuppLibCache; const function __nuppLib(n) "
 .. "local l = __nuppLibCache[n] if not l then "
 .. "l = __nuppFfi.load(n) __nuppLibCache[n] = l end return l end; "
 .. code
@@ -65369,21 +76162,24 @@ code = (
 .. "const nested = {...} local at = 0 "
 .. "const fields = {} "
 .. "for fname, ctype in spec:gmatch(\"([^:,]+):([^,]+)\") do "
-.. "local own local shown = ctype "
+.. "local own local fieldType local shown = ctype "
 .. "if ctype:sub(1, 1) == \"$\" then at = at + 1 own = nested[at] "
 .. "shown = ctype:sub(2) "
 .. "const repeats = shown:match(\"%%[(%%d+)%%]$\") "
-.. "if repeats then own = __nuppFfi.sizeof(own) * tonumber(repeats) end "
+.. "if repeats then fieldType = __nuppFfi.typeof(\"$ [\" .. repeats .. \"]\", own) "
+.. "else fieldType = __nuppFfi.typeof(own) end "
 .. "elseif ctype:sub(-1) == \"*\" then own = \"void *\" "
 .. "else own = ctype end "
+.. "if not fieldType then fieldType = __nuppFfi.typeof(own) end "
 .. "fields[#fields + 1] = {name = fname, ctype = shown, "
-.. "offset = __nuppFfi.offsetof(ct, fname), size = type(own) == \"number\" and own or __nuppFfi.sizeof(own)} "
+.. "offset = __nuppFfi.offsetof(ct, fname), size = __nuppFfi.sizeof(fieldType), "
+.. "alignment = __nuppFfi.alignof(fieldType), pointerType = __nuppFfi.typeof(\"$ *\", fieldType)} "
 .. "end "
 .. "const size = __nuppFfi.sizeof(ct) "
 .. "for i = 1, #fields do "
 .. "const after = fields[i + 1] and fields[i + 1].offset or size "
 .. "fields[i].padding = after - fields[i].offset - fields[i].size end "
-.. "const layout = {name = name, size = size, fields = fields, "
+.. "const layout = {name = name, size = size, alignment = __nuppFfi.alignof(ct), fields = fields, "
 .. "fingerprint = printed .. \"|\" .. size} "
 .. "cache[ct] = layout return layout end end)(); "
 ) : format ( layoutName ) .. code
@@ -65429,7 +76225,17 @@ coverageName
 ) .. code
 end
 if hotState then
-code = ( "local %s=_G.__nuppHotReload.module(%q); " ) : format ( hotState . slotsExpr , hotState . module ) .. code
+local policies = { }
+for policy in pairs ( hotState . policies ) do
+policies [ # policies + 1 ] = policy
+end
+table . sort ( policies )
+for j , policy in ipairs ( policies ) do
+policies [ j ] = ( "_G.__nuppHotReload.policy(%s,%q); " ) : format ( hotState . slotsExpr , policy )
+end
+code = (
+"local %s=_G.__nuppHotReload.module(%q); "
+) : format ( hotState . slotsExpr , hotState . module ) .. table . concat ( policies ) .. code
 end
 local metadata = coverageOn and { path = coveragePath , sites = ( coverageSites or { } ) } or nil
 local hotMetadata = nil
@@ -65896,7 +76702,8 @@ t . foreign ,
 t . constParams ,
 t . paramKinds ,
 t . partitionResults ,
-t . comptimeOnly
+t . comptimeOnly ,
+t . explicitPreserves
 )
 end
 
@@ -66778,7 +77585,8 @@ t . foreign ,
 t . constParams ,
 t . paramKinds ,
 t . partitionResults ,
-t . comptimeOnly
+t . comptimeOnly ,
+t . explicitPreserves
 )
 end
 elseif t . tag == "shape" then
@@ -66990,7 +77798,8 @@ concrete . foreign ,
 nil ,
 nil ,
 concrete . partitionResults ,
-concrete . comptimeOnly
+concrete . comptimeOnly ,
+concrete . explicitPreserves
 )
 end
 
@@ -67256,6 +78065,7 @@ inst . constructorEntries [
 j
 ] = {
 signature = specialized ,
+result = entry and entry . result and substWith ( entry . result , map , PRESERVE ) or nil ,
 declaration = entry and entry . declaration or nil ,
 index = entry and entry . index or j ,
 }
@@ -67612,7 +78422,8 @@ ft . foreign ,
 ft . constParams ,
 ft . paramKinds ,
 ft . partitionResults ,
-ft . comptimeOnly
+ft . comptimeOnly ,
+ft . explicitPreserves
 )
 end
 
@@ -67686,7 +78497,8 @@ ft . foreign ,
 ft . constParams ,
 ft . paramKinds ,
 ft . partitionResults ,
-ft . comptimeOnly
+ft . comptimeOnly ,
+ft . explicitPreserves
 )
 end
 
@@ -68653,6 +79465,7 @@ _G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppD
 local importc = { }
 local cdecl = require ( "nupp.compiler.cdecl" )
 local process = require ( "nupp.compiler.build.process" )
+local hash = require ( "nupp.compiler.build.hash" )
 
 local function readFile ( path )
 local f = io . open ( path , "rb" )
@@ -68731,14 +79544,14 @@ end
 end
 text = text : gsub ( "__asm__%s*%b()" , "" )
 text = text : gsub ( "__asm%s*%b()" , "" )
+text = text : gsub ( "__inline__" , "inline" ) : gsub ( "__inline" , "inline" )
 for _ , word in ipairs ( {
 "__restrict__" ,
 "__restrict" ,
 "__extension__" ,
 "_Nullable" ,
 "_Nonnull" ,
-"_Null_unspecified" ,
-"__inline__"
+"_Null_unspecified"
 } ) do
 text = text : gsub ( word , "" )
 end
@@ -68751,13 +79564,34 @@ end
 local function statements ( text )
 local out , buf , depth = { } , { } , 0
 for ch in text : gmatch ( "." ) do
+local discard = false
 if ch == "{" then
 depth = depth + 1
 
 elseif ch == "}" then
 depth = depth - 1
+if depth == 0 then
+local prefix = table . concat ( buf ) : gsub ( "^%s+" , "" )
+local aggregate = prefix : match (
+"^typedef%s+struct%f[%W]"
+) or prefix : match (
+"^typedef%s+union%f[%W]"
+) or prefix : match (
+"^typedef%s+enum%f[%W]"
+) or prefix : match ( "^struct%f[%W]" ) or prefix : match ( "^union%f[%W]" ) or prefix : match ( "^enum%f[%W]" )
+if prefix : find ( "%b()" ) and not aggregate then
+
+
+
+
+buf = { }
+discard = true
 end
-if ch == ";" and depth == 0 then
+end
+end
+if discard then
+
+elseif ch == ";" and depth == 0 then
 local stmt = table . concat ( buf ) : gsub ( "%s+" , " " ) : gsub ( "^%s+" , "" ) : gsub ( "%s+$" , "" )
 if # stmt > 0 then
 out [ # out + 1 ] = stmt
@@ -68872,36 +79706,40 @@ return nil
 end
 return model . unsigned and pair [ 2 ] or pair [ 1 ]
 elseif kind == "struct" or kind == "union" then
-if model . name and knownStructs [ model . name ] then
-return model . name
+local name = model . name or ( model . id and knownStructs [ model . id ] or nil )
+if name and knownStructs [ name ] then
+return name
 end
 return nil
 elseif kind == "pointer" then
 local pointee = model . to
 if pointee and pointee . kind == "integer" and pointee . bits == 8 and model . const then
-return "cstring"
+return "cstring?"
 end
 if pointee and pointee . kind == "function" then
-if callbacks then
-return renderFunctionType ( pointee , knownStructs )
+local rendered = renderFunctionType ( pointee , knownStructs )
+return rendered and ( rendered .. "?" ) or nil
 end
-return nil
-end
+local aggregateName = pointee and ( pointee . name or ( pointee . id and knownStructs [ pointee . id ] or nil ) ) or nil
 if pointee and (
 pointee . kind == "struct" or pointee . kind == "union"
-) and pointee . name and knownStructs [ pointee . name ] then
-return pointee . name .. "*"
+) and aggregateName and knownStructs [ aggregateName ] then
+return ( model . const and "const " or "" ) .. aggregateName .. "*?"
 end
-if pointee and (
-pointee . kind == "void"
-or pointee . kind == "integer"
-or pointee . kind == "float"
-or pointee . kind == "boolean"
-or pointee . kind == "enum"
-) then
+if pointee and pointee . kind == "void" then
 return "voidptr"
 end
+local rendered = renderType ( pointee , knownStructs , true )
+if rendered then
+return ( model . const and "const " or "" ) .. rendered .. "*?"
+end
 return nil
+elseif kind == "array" then
+local element = renderType ( model . of , knownStructs , true )
+if not element or not model . count or model . count < 0 or model . count % 1 ~= 0 then
+return nil
+end
+return element .. "[" .. tostring ( model . count ) .. "]"
 end
 
 return nil
@@ -68945,7 +79783,7 @@ end
 
 local function macroValues ( dmOutput )
 local values = { }
-for name , value in dmOutput : gmatch ( "#define%s+([%a_][%w_]*)%s+([^\n]+)" ) do
+for name , value in dmOutput : gmatch ( "#define[ \t]+([%a_][%w_]*)[ \t]+([^\n]+)" ) do
 values [ name ] = value : gsub ( "\r$" , "" )
 end
 
@@ -68968,6 +79806,133 @@ end
 
 return nil
 end
+
+local function balancedEnd ( text , startAt , open , close )
+local depth = 0
+for index = startAt , # text do
+local ch = text : sub ( index , index )
+if ch == open then
+depth = depth + 1
+elseif ch == close then
+depth = depth - 1
+if depth == 0 then
+return index
+end
+end
+end
+
+return nil
+end
+
+
+
+
+
+local function staticInlineSignatures ( raw )
+local text = normalize ( raw : gsub ( "/%*.-%*/" , " " ) : gsub ( "//[^\n]*" , " " ) )
+local found = { }
+local cursor = 1
+while true do
+local startAt , after , name = text : find ( "%f[%w_]static%s+inline%s+.-%f[%w_]([%a_][%w_]*)%s*%(" , cursor )
+if not startAt then
+break
+end
+local open = text : find ( "(" , after - 1 , true )
+local close = open and balancedEnd ( text , open , "(" , ")" ) or nil
+local body = close and text : find ( "%S" , close + 1 ) or nil
+if body and text : sub ( body , body ) == "{" then
+local signature = text : sub ( startAt , close ) : gsub ( "^static%s+inline%s+" , "" )
+local bodyEnd = balancedEnd ( text , body , "{" , "}" )
+found [ # found + 1 ] = { name = name , signature = signature , startAt = startAt , endAt = bodyEnd or close }
+cursor = ( bodyEnd or close ) + 1
+else
+cursor = ( close or after ) + 1
+end
+end
+
+return found , text
+end
+
+local function withoutStaticInlineDefinitions ( text )
+local definitions , normalized = staticInlineSignatures ( text )
+local out = { }
+local cursor = 1
+for _ , definition in ipairs ( definitions ) do
+out [ # out + 1 ] = normalized : sub ( cursor , definition . startAt - 1 )
+cursor = definition . endAt + 1
+end
+out [ # out + 1 ] = normalized : sub ( cursor )
+
+return table . concat ( out )
+end
+
+local RECIPE_C_TYPE = {
+boolean = "_Bool" ,
+float = "float" ,
+number = "double" ,
+integer = "int32_t" ,
+int8 = "int8_t" ,
+int16 = "int16_t" ,
+int32 = "int32_t" ,
+int64 = "int64_t" ,
+uint8 = "uint8_t" ,
+uint16 = "uint16_t" ,
+uint32 = "uint32_t" ,
+uint64 = "uint64_t" ,
+}
+
+local function recipeCType ( spec )
+if type ( spec ) ~= "string" then
+return nil
+end
+spec = spec : gsub ( "%?" , "" ) : gsub ( "^%s+" , "" ) : gsub ( "%s+$" , "" )
+
+return RECIPE_C_TYPE [ spec ]
+end
+
+local function functionMacroArities ( raw )
+local out = { }
+
+for name , params in raw : gmatch ( "#%s*define%s+([%a_][%w_]*)(%b())" ) do
+local body = params : sub ( 2 , - 2 )
+local count = body : match ( "^%s*$" ) and 0 or 1
+for _ in body : gmatch ( "," ) do
+count = count + 1
+end
+out [ name ] = body : find ( "%.%.%." , 1 , false ) and - 1 or count
+end
+
+return out
+end
+
+local function cString ( value )
+return '"' .. value : gsub ( "\\" , "\\\\" ) : gsub ( '"' , '\\"' ) .. '"'
+end
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -69006,7 +79971,7 @@ if not preprocessed or # preprocessed == 0 then
 return nil , { "cc -E produced no output for " .. headerPath }
 end
 
-local text = normalize ( filterToHeader ( preprocessed , headerPath ) )
+local text = withoutStaticInlineDefinitions ( normalize ( filterToHeader ( preprocessed , headerPath ) ) )
 
 
 
@@ -69047,6 +80012,12 @@ end
 local out = { }
 local exports = { }
 local knownStructs = { }
+local details = { direct = 0 , bridged = 0 , skipped = # parsed . rejected , dispositions = { } , }
+for _ , reject in ipairs ( parsed . rejected ) do
+details . dispositions [
+# details . dispositions + 1
+] = { kind = "skipped" , reason = "parse-failure" , detail = reject . reason , }
+end
 local function emit ( line )
 out [ # out + 1 ] = line
 end
@@ -69077,6 +80048,7 @@ local fields = { }
 local ok = identifier ( name ) and true or false
 if ok then
 knownStructs [ name ] = true
+knownStructs [ declaration . id ] = name
 end
 for _ , field in ipairs ( declaration . fields ) do
 local rendered = renderType ( field . type , knownStructs , false )
@@ -69096,9 +80068,15 @@ end
 emit ( "end" )
 emit ( "" )
 exports [ # exports + 1 ] = name
+details . dispositions [ # details . dispositions + 1 ] = { name = name , kind = "type-only" }
 else
 knownStructs [ name ] = nil
+knownStructs [ declaration . id ] = nil
 emit ( "-- import-c: skipped " .. declaration . kind .. " " .. tostring ( name ) .. " (unsupported field type)" )
+details . skipped = details . skipped + 1
+details . dispositions [
+# details . dispositions + 1
+] = { name = name , kind = "skipped" , reason = "unsupported-field-type" , }
 end
 end
 
@@ -69134,9 +80112,174 @@ sig = sig .. ( " from %q" ) : format ( opts . lib )
 end
 emit ( sig )
 exports [ # exports + 1 ] = fn . name
+details . direct = details . direct + 1
+details . dispositions [ # details . dispositions + 1 ] = { name = fn . name , kind = "direct" }
 else
 emit ( "-- import-c: skipped function " .. tostring ( fn . name ) .. " (unsupported C type)" )
+details . skipped = details . skipped + 1
+details . dispositions [
+# details . dispositions + 1
+] = { name = fn . name , kind = "skipped" , reason = "unsupported-c-type" , }
 end
+end
+
+local bridgeLines = { }
+local bridgeAliases = { }
+local function bridgePreamble ( )
+if # bridgeLines > 0 then
+return
+end
+bridgeLines [ # bridgeLines + 1 ] = "#include <stdint.h>"
+bridgeLines [ # bridgeLines + 1 ] = "#if defined(_WIN32)"
+bridgeLines [ # bridgeLines + 1 ] = "#define NUPP_BRIDGE_EXPORT __declspec(dllexport)"
+bridgeLines [ # bridgeLines + 1 ] = "#else"
+bridgeLines [ # bridgeLines + 1 ] = '#define NUPP_BRIDGE_EXPORT __attribute__((visibility("default")))'
+bridgeLines [ # bridgeLines + 1 ] = "#endif"
+bridgeLines [ # bridgeLines + 1 ] = "#include " .. cString ( opts . bridgeInclude or headerPath )
+bridgeLines [ # bridgeLines + 1 ] = ""
+end
+
+local function addBridge ( fn , logicalName , cDeclaration , callExpression )
+local params = { }
+local callArgs = { }
+local ok = identifier ( logicalName ) and true or false
+for index , param in ipairs ( fn . params or { } ) do
+local rendered = renderType ( param . type , knownStructs , true )
+if not rendered then
+ok = false
+break
+end
+local name = identifier ( param . name ) and param . name or "arg" .. tostring ( index )
+params [ # params + 1 ] = name .. ": " .. rendered
+callArgs [ # callArgs + 1 ] = name
+end
+local ret = nil
+if fn . returns and fn . returns . kind ~= "void" then
+ret = renderType ( fn . returns , knownStructs , false )
+ok = ok and ret ~= nil
+end
+if not ok then
+warnings [ # warnings + 1 ] = "bridge skipped " .. logicalName .. ": unsupported C type"
+details . skipped = details . skipped + 1
+details . dispositions [
+# details . dispositions + 1
+] = { name = logicalName , kind = "skipped" , reason = "unsupported-bridge-type" , }
+return
+end
+local identity = table . concat ( { "c-bridge-v1" , headerBase , logicalName , cDeclaration } , "\0" )
+local symbol = "__nupp_bridge_" .. hash . sha256 ( identity ) : sub ( 1 , 24 )
+bridgePreamble ( )
+local wrapperDeclaration = cDeclaration : gsub ( "%f[%w_]" .. logicalName .. "%f[%W]" , symbol , 1 )
+bridgeLines [ # bridgeLines + 1 ] = "NUPP_BRIDGE_EXPORT " .. wrapperDeclaration .. " {"
+local call = callExpression or ( logicalName .. "(" .. table . concat ( callArgs , ", " ) .. ")" )
+bridgeLines [ # bridgeLines + 1 ] = ( ret and "    return " or "    " ) .. call .. ";"
+bridgeLines [ # bridgeLines + 1 ] = "}"
+bridgeLines [ # bridgeLines + 1 ] = ""
+
+local sig = "cdef function " .. symbol .. "(" .. table . concat ( params , ", " ) .. ")"
+if ret then
+sig = sig .. ": " .. ret
+end
+if opts . lib then
+sig = sig .. ( " from %q" ) : format ( opts . lib )
+end
+emit ( sig )
+emit ( "local " .. logicalName .. " = " .. symbol )
+bridgeAliases [ # bridgeAliases + 1 ] = logicalName
+exports [ # exports + 1 ] = logicalName
+details . bridged = details . bridged + 1
+details . dispositions [
+# details . dispositions + 1
+] = { name = logicalName , kind = callExpression and "bridge-macro" or "bridge-inline" , symbol = symbol , }
+end
+
+local candidates = staticInlineSignatures ( raw )
+if opts . bridge then
+local prototypes = { }
+for _ , candidate in ipairs ( candidates ) do
+prototypes [ # prototypes + 1 ] = candidate . signature .. ";"
+end
+local inlineParsed = # prototypes > 0 and cdecl . inspect ( prototypes , typedefText ) or nil
+local byName = { }
+for _ , fn in ipairs ( inlineParsed and inlineParsed . functions or { } ) do
+byName [ fn . name ] = fn
+end
+for _ , candidate in ipairs ( candidates ) do
+local fn = byName [ candidate . name ]
+if fn then
+addBridge ( fn , candidate . name , candidate . signature )
+else
+warnings [
+# warnings + 1
+] = "bridge skipped " .. candidate . name .. ": signature was not accepted by LuaJIT"
+details . skipped = details . skipped + 1
+end
+end
+else
+for _ , candidate in ipairs ( candidates ) do
+emit (
+"-- import-c: skipped function "
+.. candidate . name
+.. " (static inline needs --bridge-out or bindings.bridge)"
+)
+warnings [ # warnings + 1 ] = "static inline " .. candidate . name .. " needs a configured C bridge"
+details . skipped = details . skipped + 1
+details . dispositions [
+# details . dispositions + 1
+] = { name = candidate . name , kind = "skipped" , reason = "bridge-required" , }
+end
+end
+
+local macroArities = functionMacroArities ( raw )
+local macroNames = { }
+local configuredMacros = opts . macros or { }
+for name in pairs ( configuredMacros ) do
+macroNames [ # macroNames + 1 ] = name
+end
+table . sort ( macroNames )
+for _ , name in ipairs ( macroNames ) do
+local recipe = configuredMacros [ name ]
+local parameters = type ( recipe ) == "table" and recipe . parameters or nil
+local result = type ( recipe ) == "table" and recipe . result or nil
+local arity = macroArities [ name ]
+local valid = identifier ( name ) and type ( parameters ) == "table" and arity and arity >= 0 and # parameters == arity
+local cparams , nparams , args = { } , { } , { }
+if valid then
+for index , spec in ipairs ( parameters ) do
+local ctype = recipeCType ( spec )
+if not ctype then
+valid = false
+break
+end
+local arg = "arg" .. tostring ( index - 1 )
+cparams [ # cparams + 1 ] = ctype .. " " .. arg
+nparams [ # nparams + 1 ] = { name = arg , type = assert ( cdecl . typeFromString ( ctype ) ) }
+args [ # args + 1 ] = arg
+end
+end
+local cresult = result and recipeCType ( result ) or "void"
+if result and not cresult then
+valid = false
+end
+if valid then
+local fn = {
+params = nparams ,
+returns = result and assert ( cdecl . typeFromString ( cresult ) ) or { kind = "void" } ,
+}
+local declaration = cresult .. " " .. name .. "(" .. (
+# cparams > 0 and table . concat ( cparams , ", " ) or "void"
+) .. ")"
+addBridge ( fn , name , declaration , name .. "(" .. table . concat ( args , ", " ) .. ")" )
+else
+warnings [ # warnings + 1 ] = "bridge skipped macro " .. name .. ": invalid or mismatched signature"
+details . skipped = details . skipped + 1
+details . dispositions [
+# details . dispositions + 1
+] = { name = name , kind = "skipped" , reason = "invalid-macro-signature" , }
+end
+end
+if # bridgeAliases > 0 then
+emit ( "" )
 end
 
 
@@ -69187,7 +80330,11 @@ end
 emit ( "return { " .. table . concat ( pairsOut , ", " ) .. " }" )
 emit ( "" )
 
-return table . concat ( out , "\n" ) , warnings
+if # bridgeLines > 0 then
+details . bridgeSource = table . concat ( bridgeLines , "\n" ) .. "\n"
+end
+
+return table . concat ( out , "\n" ) , warnings , details
 end
 
 return importc
@@ -69372,6 +80519,7 @@ opts = opts or { }
 local env = envMod . new ( rootDir , opts )
 
 local strict = opts . strict
+local traceInspection = opts . traceInspection == true
 local q = query . new ( )
 local inc = setmetatable({ env =  env ,  q =  q }, incremental.Inc)
 
@@ -69703,6 +80851,7 @@ moduleName = envMod . moduleNameForPath ( env , path ) ,
 
 
 strict = external and false or strict ,
+traceInspection = traceInspection ,
 }
 )
 
@@ -70164,6 +81313,10 @@ end
 
 
 lexer . EMPTY_TRIVIA = lexer . arena ( "" )
+
+
+
+
 
 
 
@@ -71310,7 +82463,7 @@ if other . root ~= entry . root then
 others [ # others + 1 ] = other . root
 end
 end
-local inc = incremental . new ( entry . root , { folders = others } )
+local inc = incremental . new ( entry . root , { folders = others , traceInspection = true } )
 inc . env . host = host
 
 
@@ -71655,6 +82808,38 @@ end
 respond ( id , json . null )
 end
 
+local function capabilityDetail ( t )
+local capability = T . capability ( t )
+local kind = T . capabilityKind ( capability )
+if not kind then
+return nil
+end
+local parts = { }
+if capability . obligation then
+if T . capabilityTransferOnly ( capability ) then
+parts [ # parts + 1 ] = "transfer-only obligation"
+end
+local names = { }
+for _ , cleanup in ipairs ( T . capabilityCleanups ( capability ) ) do
+names [ # names + 1 ] = cleanup . name or cleanup . key or cleanup . id
+end
+if # names > 0 then
+parts [ # parts + 1 ] = "cleanup `" .. table . concat ( names , "`, then `" ) .. "`"
+end
+end
+if # capability . loans > 0 then
+parts [ # parts + 1 ] = capability . loans [ 1 ] . access .. " rooted loan"
+end
+if # capability . anchors > 0 then
+parts [ # parts + 1 ] = "pinned anchor"
+end
+if # capability . retentions > 0 then
+parts [ # parts + 1 ] = "foreign retention"
+end
+
+return # parts > 0 and table . concat ( parts , "; " ) or kind
+end
+
 handlers [ "textDocument/hover" ] = function ( id , params )
 local _ , doc , tok , offset = symbolAt ( params )
 local comptimeNode = doc and offset and tree . comptimeAt ( doc . result , offset ) or nil
@@ -71707,7 +82892,12 @@ return
 end
 local name = def and def . name or tok . text
 local prefix = def and def . cdef and "cdef " or def and def . constant and "const " or ""
-local value = "```nupp\n" .. prefix .. name .. ": " .. T . tostring ( t ) .. "\n```"
+local capability = capabilityDetail ( t )
+local displayed = capability and T . tostring ( T . unwrapOwnership ( t ) ) or T . tostring ( t )
+local value = "```nupp\n" .. prefix .. name .. ": " .. displayed .. "\n```"
+if capability then
+value = value .. "\n\nCapability: " .. capability .. "."
+end
 if def and def . generatedBy then
 value = value .. (
 "\n\nGenerated by `@derive(%s)` for `%s`."
@@ -71820,6 +83010,7 @@ id ,
 name = def and def . name or tok . text ,
 kind = def and def . kind or "variable" ,
 type = T . tostring ( t ) ,
+capability = capabilityDetail ( t ) ,
 associated = associatedState ( t ) ,
 documentation = documentationFor ( def ) ,
 definition = definitionLocation ( def ) ,
@@ -71830,12 +83021,86 @@ generatedBy = def and def . generatedBy or nil ,
 generatedOwner = def and def . generatedOwner or nil ,
 generatedNamespace = def and def . generatedNamespace or nil ,
 generatedRecipeFingerprint = def and def . generatedRecipeFingerprint or nil ,
+soaColumn = tok . soaColumn ,
 
 
 
 root = s . currentRoot ,
 }
 )
+end
+
+
+
+
+handlers [ "$/nupp/traceCheck" ] = function ( id , params )
+local _ , doc = documentAt ( params )
+local position = params and params . position
+local offset = doc and position and offsetAtPosition ( doc . text , position ) or nil
+local analysis = doc and doc . result and doc . result . traceAnalysis or nil
+if not offset or not analysis then
+respond ( id , json . null )
+return
+end
+local selected , selectedFrom , selectedTo
+for _ , info in ipairs ( analysis . functions or { } ) do
+local from , to = tree . nodeBounds ( info . node )
+if from and to and offset >= from and offset <= to and (
+not selected or to - from < selectedTo - selectedFrom
+) then
+selected , selectedFrom , selectedTo = info , from , to
+end
+end
+if not selected then
+respond ( id , json . null )
+return
+end
+local findings = wire . array ( { } )
+for _ , finding in ipairs ( selected . traceFindings or { } ) do
+local from , to = tree . nodeBounds ( finding . at or finding . callAt )
+local range = nil
+if from and to then
+range = { start = positionAtOffset ( doc . text , from ) , [ "end" ] = positionAtOffset ( doc . text , to ) , }
+end
+findings [
+# findings + 1
+] = {
+reason = finding . reason ,
+class = finding . class ,
+message = finding . message ,
+help = finding . help ,
+callPath = wire . array ( finding . callPath or { } ) ,
+range = range ,
+}
+end
+local profile = analysis . profile
+local addContract = nil
+if not ( selected . body and selected . body . jitRequired ) then
+local lineStart = selectedFrom
+while lineStart > 1 and doc . text : sub ( lineStart - 1 , lineStart - 1 ) ~= "\n" do
+lineStart = lineStart - 1
+end
+local indent = doc . text : sub ( lineStart , selectedFrom - 1 )
+addContract = {
+range = {
+start = positionAtOffset ( doc . text , selectedFrom ) ,
+[ "end" ] = positionAtOffset ( doc . text , selectedFrom ) ,
+} ,
+newText = "@jit\n" .. indent ,
+}
+end
+respond ( id , {
+name = selected . traceName ,
+range = {
+start = positionAtOffset ( doc . text , selectedFrom ) ,
+[ "end" ] = positionAtOffset ( doc . text , selectedTo ) ,
+} ,
+findings = findings ,
+traceProfile = profile ,
+reasonCatalog = analysis . reasonCatalog ,
+contract = selected . body and selected . body . jitRequired and "@jit" or "inspection" ,
+addContract = addContract ,
+} )
 end
 
 handlers [ "textDocument/completion" ] = function ( id , params )
@@ -73660,7 +84925,7 @@ if other . root ~= entry . root then
 others [ # others + 1 ] = other . root
 end
 end
-local inc = incremental . new ( entry . root , { folders = others } )
+local inc = incremental . new ( entry . root , { folders = others , traceInspection = true } )
 inc . env . host = host
 
 
@@ -74005,6 +85270,38 @@ end
 respond ( id , json . null )
 end
 
+local function capabilityDetail ( t )
+local capability = T . capability ( t )
+local kind = T . capabilityKind ( capability )
+if not kind then
+return nil
+end
+local parts = { }
+if capability . obligation then
+if T . capabilityTransferOnly ( capability ) then
+parts [ # parts + 1 ] = "transfer-only obligation"
+end
+local names = { }
+for _ , cleanup in ipairs ( T . capabilityCleanups ( capability ) ) do
+names [ # names + 1 ] = cleanup . name or cleanup . key or cleanup . id
+end
+if # names > 0 then
+parts [ # parts + 1 ] = "cleanup `" .. table . concat ( names , "`, then `" ) .. "`"
+end
+end
+if # capability . loans > 0 then
+parts [ # parts + 1 ] = capability . loans [ 1 ] . access .. " rooted loan"
+end
+if # capability . anchors > 0 then
+parts [ # parts + 1 ] = "pinned anchor"
+end
+if # capability . retentions > 0 then
+parts [ # parts + 1 ] = "foreign retention"
+end
+
+return # parts > 0 and table . concat ( parts , "; " ) or kind
+end
+
 handlers [ "textDocument/hover" ] = function ( id , params )
 local _ , doc , tok , offset = symbolAt ( params )
 local comptimeNode = doc and offset and tree . comptimeAt ( doc . result , offset ) or nil
@@ -74057,7 +85354,12 @@ return
 end
 local name = def and def . name or tok . text
 local prefix = def and def . cdef and "cdef " or def and def . constant and "const " or ""
-local value = "```nupp\n" .. prefix .. name .. ": " .. T . tostring ( t ) .. "\n```"
+local capability = capabilityDetail ( t )
+local displayed = capability and T . tostring ( T . unwrapOwnership ( t ) ) or T . tostring ( t )
+local value = "```nupp\n" .. prefix .. name .. ": " .. displayed .. "\n```"
+if capability then
+value = value .. "\n\nCapability: " .. capability .. "."
+end
 if def and def . generatedBy then
 value = value .. (
 "\n\nGenerated by `@derive(%s)` for `%s`."
@@ -74170,6 +85472,7 @@ id ,
 name = def and def . name or tok . text ,
 kind = def and def . kind or "variable" ,
 type = T . tostring ( t ) ,
+capability = capabilityDetail ( t ) ,
 associated = associatedState ( t ) ,
 documentation = documentationFor ( def ) ,
 definition = definitionLocation ( def ) ,
@@ -74180,12 +85483,86 @@ generatedBy = def and def . generatedBy or nil ,
 generatedOwner = def and def . generatedOwner or nil ,
 generatedNamespace = def and def . generatedNamespace or nil ,
 generatedRecipeFingerprint = def and def . generatedRecipeFingerprint or nil ,
+soaColumn = tok . soaColumn ,
 
 
 
 root = s . currentRoot ,
 }
 )
+end
+
+
+
+
+handlers [ "$/nupp/traceCheck" ] = function ( id , params )
+local _ , doc = documentAt ( params )
+local position = params and params . position
+local offset = doc and position and offsetAtPosition ( doc . text , position ) or nil
+local analysis = doc and doc . result and doc . result . traceAnalysis or nil
+if not offset or not analysis then
+respond ( id , json . null )
+return
+end
+local selected , selectedFrom , selectedTo
+for _ , info in ipairs ( analysis . functions or { } ) do
+local from , to = tree . nodeBounds ( info . node )
+if from and to and offset >= from and offset <= to and (
+not selected or to - from < selectedTo - selectedFrom
+) then
+selected , selectedFrom , selectedTo = info , from , to
+end
+end
+if not selected then
+respond ( id , json . null )
+return
+end
+local findings = wire . array ( { } )
+for _ , finding in ipairs ( selected . traceFindings or { } ) do
+local from , to = tree . nodeBounds ( finding . at or finding . callAt )
+local range = nil
+if from and to then
+range = { start = positionAtOffset ( doc . text , from ) , [ "end" ] = positionAtOffset ( doc . text , to ) , }
+end
+findings [
+# findings + 1
+] = {
+reason = finding . reason ,
+class = finding . class ,
+message = finding . message ,
+help = finding . help ,
+callPath = wire . array ( finding . callPath or { } ) ,
+range = range ,
+}
+end
+local profile = analysis . profile
+local addContract = nil
+if not ( selected . body and selected . body . jitRequired ) then
+local lineStart = selectedFrom
+while lineStart > 1 and doc . text : sub ( lineStart - 1 , lineStart - 1 ) ~= "\n" do
+lineStart = lineStart - 1
+end
+local indent = doc . text : sub ( lineStart , selectedFrom - 1 )
+addContract = {
+range = {
+start = positionAtOffset ( doc . text , selectedFrom ) ,
+[ "end" ] = positionAtOffset ( doc . text , selectedFrom ) ,
+} ,
+newText = "@jit\n" .. indent ,
+}
+end
+respond ( id , {
+name = selected . traceName ,
+range = {
+start = positionAtOffset ( doc . text , selectedFrom ) ,
+[ "end" ] = positionAtOffset ( doc . text , selectedTo ) ,
+} ,
+findings = findings ,
+traceProfile = profile ,
+reasonCatalog = analysis . reasonCatalog ,
+contract = selected . body and selected . body . jitRequired and "@jit" or "inspection" ,
+addContract = addContract ,
+} )
 end
 
 handlers [ "textDocument/completion" ] = function ( id , params )
@@ -89300,6 +100677,8 @@ not break a tie. The winner supplies its complete result pack, predicates,
 A record may declare several constructors with distinct parameter packs.
 `new T(...)` selects one with the same overload rule and emits a direct call to
 that constructor's indexed runtime function; no dispatcher exists at run time.
+The selected constructor also supplies its result policy, so one overload may
+return `T` while another returns `affine(T, T.destroy)`.
 
 Repeated method names likewise form an overload set without an annotation.
 Each body remains a separate method entry. A colon call selects exactly one and
@@ -89381,7 +100760,15 @@ A `constructor(self, ...)` body is what `new T(...)` runs. The instance exists
 before the body and is returned after it; `self` names that instance rather than
 becoming a call argument. Distinct parameter packs may be overloaded. Declaring
 one closes direct construction, and every required field must be assigned or
-defaulted. Invalid constructor declarations are **NUPP2208**.
+defaulted.
+
+A constructor with no result annotation returns the ordinary record type. An
+annotation may state the policy introduced by successful construction:
+`constructor(self, ...): affine(T, T.destroy)`. It must be exactly one value and
+must erase to `T`, because the generated body returns the instance it allocated;
+it cannot claim to have built another representation, a borrow, or a pin. Inline
+method signatures are hoisted, so the terminal may be declared later in the same
+record. Invalid constructor declarations are **NUPP2208**.
 
 A stored field may spell `name: T = value`, where the value is a closed scalar
 or table constant fitting `T`. Omitted construction fields and constructor
@@ -89421,8 +100808,29 @@ record m.Diagonal
     end
 end
 
+local closed = 0
+record m.File
+    path: string
+
+    constructor(self, path: string): affine(m.File, m.File.destroy)
+        self.path = path
+    end
+
+    function read(self): string
+        return self.path
+    end
+
+    function destroy(takes self): nil
+        closed += 1
+    end
+end
+
 local corner = new m.Diagonal(3)
 local origin = new m.Point(x = 0, y = 0)
+do
+    local file = new m.File("notes.txt")
+    print(file:read())
+end -- Calls m.File.destroy once.
 print(corner.x, origin:lengthSquared())
 
 return m
@@ -89781,65 +101189,68 @@ return m
 
 
 "Affine resources" ,  codes =
-{ "NUPP2603" , "NUPP2606" , "NUPP2615" } ,  body =
+{
+"NUPP2603" ,
+"NUPP2606" ,
+"NUPP2607" ,
+"NUPP2608" ,
+"NUPP2609" ,
+"NUPP2610" ,
+"NUPP2611" ,
+"NUPP2612" ,
+"NUPP2613" ,
+"NUPP2614" ,
+"NUPP2615"
+} ,  body =
 [=[
-`affine(Representation[, cleanup])` constructs a transparent affine type, normally
-named with an ordinary alias such as `type HeldLock = affine(LockToken, unlock)`.
-Its identity is the representation plus the const-function identity of its cleanup;
-it allocates no wrapper. The cleanup must be exactly a
-`nosuspend function(takes Representation): nil`, and may raise.
-
-`affine(T, cleanup)` and `affine(T)` are built-in compile-time type-generator
-calls, not runtime function or method calls. There is no global structural
-cleanup policy: a package names the exact cleanup function for its resource.
-`affine(T)` deliberately has no cleanup and can only be forwarded or released.
+`affine(T[, cleanup])` is a transparent compile-time type-generator call, normally
+named as `type HeldLock = affine(LockToken, unlock)`. Identity combines `T` and the
+exact const cleanup function; no wrapper is allocated. Cleanup has type
+`nosuspend function(takes T): nil`. `affine(T)` is transfer-only.
 
 A known affine local is destroyed at scope exit. `drop owner` invokes its selected
-terminal immediately. `unsafe adopt raw as SomeAffine` introduces an asserted fresh
-obligation; `unsafe release owner` consumes one without invoking its terminal.
-`takes` and matching affine returns transfer an obligation once.
+terminal now. `unsafe adopt raw as SomeAffine` asserts a fresh obligation;
+`unsafe release owner` consumes it without cleanup. `takes` and affine returns move it.
 
 Parameter modes describe calls: `takes` consumes; `borrows` is call-scoped;
 `exclusive` also requires sole access; `retains`/`releases` describe C holding a
 pointer across calls.
 
-`T preserves value` transports a parameter's exact capability through scalar
-generic narrowing. `T borrows (source)` ties a result or nominal field to a
-root. Closures borrow captured owners by default; `borrows (source)` declares
-that relation. `takes (source)` moves an owner into an affine, single-shot
-closure whose call or drop discharges it. A `scoped` callback proves borrowed
-captures cannot escape. `affine(T, cleanup)` in a callable field declares a
-fresh owning result.
+`T preserves value` moves an exact capability through one unambiguous scalar,
+aggregate, union/intersection, mapped, projected, or callable result path. Callable
+assignment keeps that relation exactly. `T borrows (source)` ties a result or nominal
+field to a root. Closures borrow captured owners by default. `takes (source)` makes a
+single-shot closure; `scoped` proves callback captures cannot escape.
 
 Affine nominal fields have path-sensitive state. `nupp.resources.Set` holds
-dynamic owners. `nupp.span` gives sealed, private-implementation `Span<T>` and
-affine `WriteSpan<T>` views. `FixedSpan<T, N>` and `FixedWriteSpan<T, N>` refine
-those contracts without a runtime length check. `nupp.heap.allocate` gives
-`Array<T>` whose immutable count moves with its private pointer. Raw or unknown
-suspension cannot cross an obligation; handled suspension requires its
-cancellation contract.
+dynamic owners. `nupp.span` provides `Span<T>` and affine `WriteSpan<T>` views;
+fixed variants remove a runtime length check. `nupp.heap.Array<T>` moves its count
+with its private pointer. Suspension cannot strand an obligation.
 
 `WriteSpan.getMut(index)` returns a checked mutable element pointer borrowed
-from the writer for reading or writing, so another shared or
-exclusive use cannot overlap it. An exclusive parameter may be forwarded to
-another exclusive call while no such derived borrow is live.
+from the writer, excluding overlapping access. An exclusive parameter may be
+forwarded while no derived borrow is live.
 
-`WriteSpan.splitAt(mid)` produces disjoint sibling regions. `countedBy(count)`
-maps borrowed cdef pointer/count parameters to checked spans. The wrapper checks
-shared lengths, projects slice-adjusted pointers, and calls C once even at zero
-count. Const pointers use `Span<T>`; mutable pointers use `WriteSpan<T>`.
+Fields, tuple slots, dereferences, exact indexes, and ranges use one region algebra;
+unknown indexes and bounds overlap. After checking runtime bounds, unsafe library code
+uses `nupp.region(parent, child, first, last)` to attach an exact interval; the call
+erases to `child`. Loop back edges restore their complete capability state.
+`WriteSpan.splitAt(mid)` creates audited disjoint regions. `countedBy(count)` maps
+cdef pointer/count parameters to checked spans.
 
-Lifetime alone does not prove a C pointer index is in bounds. Direct pointer or
-variable-length C-array indexing therefore requires `unsafe`; use `nupp.span`
-when a runtime count is available. A fixed C array rejects a statically
-out-of-range literal and inserts a runtime guard for a non-literal index.
+Direct pointer or variable-length C-array indexing requires `unsafe`; use a span
+for checked bounds. Fixed arrays reject bad literals and guard dynamic indexes.
 
 The remaining ownership helpers are `nupp.attemptAll`, `nupp.borrow`,
-`nupp.borrowFrom`, and `nupp.pin`.
-`nupp.attemptAll(value, ...)` runs each named operation in order, attempts every
-one after a failure, and raises the first with the rest suppressed; only the last
-may `takes` the value. Bare aliases lower identically.
-Any local spelling, including `nupp`, shadows them.
+`nupp.borrowFrom`, and `nupp.pin`. `attemptAll` tries every cleanup in order and
+raises the first failure with the rest suppressed. Local names shadow helpers.
+
+Capabilities cannot disappear into `any`. `nupp.dynamic` holds self-contained
+cleanup capabilities behind copyable generation-checked handles; `recover` checks
+an erased handle's policy and `take` restores its exact capability. Watch-mode policy
+changes are rejected while matching entries are live; cleanup-body changes keep their
+stable identity and use the patched function slot. Public APIs spell modes and result
+relations only for capability-bearing values.
 ]=] ,  example =
 [=[
 local m = {}
@@ -89878,7 +101289,18 @@ return m
 
 `cheader('path.h')` types a pinned header through LuaJIT's C parser at compile
 time. `nupp import-c` ejects the same declarations as an editable module. Both
-preserve unions and bitfields.
+preserve unions, bitfields, fixed and nested arrays, function pointers in every
+C declarator position, enum storage, and typedef-named anonymous aggregates.
+Imported pointers are nullable until the generated contract is reviewed.
+
+A C dependency binding with `bridge = true` compiles deterministic wrappers for
+eligible `static inline` functions. `bindings.macros` requests selected
+fixed-arity function macros with explicit scalar parameter and result types;
+omitting `result` creates a void wrapper. `nupp import-c --bridge-out FILE` emits
+inline wrappers for an external build without compiling them, while `--inspect`
+reports direct, bridged and skipped dispositions without writing output.
+Bridges keep the header's logical names and expose only private hashed C
+symbols. They do not infer pointer ownership or make foreign code safe.
 
 An output contract is written on the output value. `affine(T, cleanup)*` on an
 `out` slot returns an affine value; `T* borrows (source)` returns a view tied to
@@ -90049,11 +101471,13 @@ it with `@jit` promises one body to two compilers and reports NUPP2901, and a
 constructor or inline requirement is not a whole function to compile, so
 annotating one reports NUPP2902.
 
-`@aot(simd = true)` additionally promises that exactly one top-level numeric
-map loop has independent iterations and requires SIMD lowering when AOT
-compilation is enabled. It accepts only literal `true`: this is not a preference
-or lane-count knob. Removing either annotation changes the required compilation
-strategy, never the ordinary function's answer.
+An `@aot` body of one top-level numeric map loop may also be lowered
+lane-parallel, at a width taken from the lane types its own values need; nothing
+in the source names a lane, a mask, or a width. Whether that pays is decided from
+the arithmetic the loop does per byte it touches, since it wins in registers and
+loses streaming memory. `@aot(lanes = true)` and `lanes = false` override that
+estimate; neither requires the lowering to succeed. Removing either annotation
+changes the compilation strategy, never the answer.
 ]=] ,  example =
 [=[
 local m = {}
@@ -91024,13 +102448,14 @@ _G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppD
 local hash = require ( "nupp.compiler.build.hash" )
 local stable = require ( "nupp.compiler.build.cache" ) . stable
 local members = require ( "nupp.compiler.members" )
+local T = require ( "nupp.compiler.types" )
 
 const reflection = {} reflection.__index = reflection
 
 
 
 
-reflection . SCHEMA = 3
+reflection . SCHEMA = 4
 
 local function sortedNames ( values )
 local names = { }
@@ -91381,6 +102806,44 @@ defaultValue = field . defaultValue ,
 annotations = field . annotations or { } ,
 }
 end
+descriptor . soa = { schema = 1 , eligible = false , reason = nil , fields = { } }
+if root and root . tag == "nominal" and root . declKind == "struct" then
+descriptor . soa . eligible = # ( root . fieldOrder or { } ) > 0
+if not descriptor . soa . eligible then
+descriptor . soa . reason = "the struct declares no stored fields"
+end
+local reflectedByName = { }
+for _ , field in ipairs ( rootType . fields or { } ) do
+reflectedByName [ field . name ] = field
+end
+for ordinal , name in ipairs ( root . fieldOrder or { } ) do
+local fieldType = root . byname and root . byname [ name ] or nil
+local definition = root . fieldDefs and root . fieldDefs [ name ] or nil
+local ctype = fieldType and T . cName ( fieldType ) or nil
+local eligible = ctype ~= nil and not ( definition and definition . bitWidth )
+if not eligible and descriptor . soa . eligible then
+descriptor . soa . eligible = false
+descriptor . soa . reason = definition and definition . bitWidth and (
+"field %q is a bitfield"
+) : format ( name ) or ( "field %q has no fixed C storage type" ) : format ( name )
+end
+local reflected = reflectedByName [ name ] or { }
+descriptor . soa . fields [
+# descriptor . soa . fields + 1
+] = {
+name = name ,
+ordinal = ordinal ,
+type = reflected . read or reflected . write ,
+ctype = ctype ,
+eligible = eligible ,
+identity = ( qualifiedName or root . name ) .. "." .. name ,
+}
+end
+elseif root and root . tag == "nominal" then
+descriptor . soa . reason = ( "%s is not a struct" ) : format ( root . declKind )
+else
+descriptor . soa . reason = "the reflected type is not a nominal struct"
+end
 descriptor . fingerprint = hash . sha256 ( "nupp.reflect\0v" .. tostring ( reflection . SCHEMA ) .. "\0" .. stable ( descriptor ) )
 if includeSources then
 
@@ -91694,6 +103157,13 @@ local wantReceiverMode = want . paramModes and want . paramModes [ 1 ] or "plain
 if ( haveReceiverMode == "takes" ) ~= ( wantReceiverMode == "takes" ) then
 return false
 end
+for result = 1 , math . max ( # have . rets , # want . rets ) do
+local haveSource = have . preservesResults and have . preservesResults [ result ]
+local wantSource = want . preservesResults and want . preservesResults [ result ]
+if ( haveSource == 1 ) ~= ( wantSource == 1 ) then
+return false
+end
+end
 local hp , wp = { } , { }
 for j = 2 , # have . params do
 hp [ # hp + 1 ] = have . params [ j ]
@@ -91715,6 +103185,18 @@ end
 for j = 2 , # want . params do
 wn [ # wn + 1 ] = want . paramNames and want . paramNames [ j ] or ""
 end
+local function shiftedPreserves ( ft )
+local shifted = { }
+for result = 1 , # ft . rets do
+local source = ft . preservesResults and ft . preservesResults [ result ]
+if source and source > 1 then
+shifted [ result ] = source - 1
+end
+end
+
+return next ( shifted ) and shifted or nil
+end
+
 return ( isA (
 T . func (
 hp ,
@@ -91738,7 +103220,8 @@ have . resumePack ,
 
 
 have . noYield ,
-hn
+hn ,
+shiftedPreserves ( have )
 ) ,
 T . func (
 wp ,
@@ -91760,7 +103243,8 @@ want . packParams ,
 want . yieldPack ,
 want . resumePack ,
 want . noYield ,
-wn
+wn ,
+shiftedPreserves ( want )
 )
 ) )
 end
@@ -91931,6 +103415,55 @@ end
 
 
 
+local function symbolicMappedView ( t )
+if t . tag ~= "neutral" or t . op ~= "mapped" or t . remap then
+return nil
+end
+local keys , value = t . keys , t . value
+local subject = keys and keys . tag == "neutral" and keys . op == "keyof" and keys . subject or nil
+if not subject
+or not value
+or value . tag ~= "neutral"
+or value . op ~= "member"
+or value . subject ~= subject
+or value . key ~= t . binder
+then
+return nil
+end
+local fields = { }
+if subject . tag == "nominal" then
+for name in pairs ( subject . fieldDefs or { } ) do
+local member = subject . byname [ name ]
+fields [
+# fields + 1
+] = {
+name = name ,
+read = t . capability == "read" and member or nil ,
+write = t . capability == "write" and member or nil ,
+}
+end
+elseif subject . tag == "shape" then
+for _ , field in ipairs ( subject . fields ) do
+local member = field . type or field . read or field . write
+fields [
+# fields + 1
+] = {
+name = field . name ,
+read = t . capability == "read" and member or nil ,
+write = t . capability == "write" and member or nil ,
+}
+end
+else
+return nil
+end
+
+return T . shape ( fields )
+end
+
+
+
+
+
 local function check ( a , b )
 if a == b then
 return true
@@ -91940,6 +103473,21 @@ if atag == "any" or btag == "any" then
 return true
 end
 if atag == "neutral" or btag == "neutral" then
+
+
+
+
+local generic = require ( "nupp.compiler.generics" )
+local reducedA = atag == "neutral" and generic . normalize ( a ) . type or a
+local reducedB = btag == "neutral" and generic . normalize ( b ) . type or b
+if reducedA ~= a or reducedB ~= b then
+return isA ( reducedA , reducedB )
+end
+reducedA = symbolicMappedView ( a ) or a
+reducedB = symbolicMappedView ( b ) or b
+if reducedA ~= a or reducedB ~= b then
+return isA ( reducedA , reducedB )
+end
 return false , ( "blocked type term %s is not identical to %s" ) : format ( T . tostring ( a ) , T . tostring ( b ) )
 end
 
@@ -92566,6 +104114,19 @@ local yieldOk = relations . packIsA ( a . yieldPack , b . yieldPack )
 local resumeOk = a . resumePack and b . resumePack and relations . packIsA ( b . resumePack , a . resumePack )
 if not yieldOk or not resumeOk then
 return false , ( "%s is not a %s (coroutine protocol)" ) : format ( T . tostring ( a ) , T . tostring ( b ) )
+end
+end
+
+
+
+
+for result = 1 , math . max ( # a . rets , # b . rets ) do
+local as = a . preservesResults and a . preservesResults [ result ]
+local bs = b . preservesResults and b . preservesResults [ result ]
+if as ~= bs then
+return false , (
+"%s is not a %s (return %d preservation relation)"
+) : format ( T . tostring ( a ) , T . tostring ( b ) , result )
 end
 end
 return true
@@ -93606,14 +105167,14 @@ local __nuppWriteValue
 local function __nuppWriteObject(value,fields,unknown,buf,state,path)
 if type(value)~="table"then error(path..": expected object",3)end;__nuppEnter(value,state,path);buf:put("{");local first=true;for _,field in ipairs(fields)do if not field.omit then local item=rawget(value,field.name);local empty=item==nil or item==""or item==false or type(item)=="table"and next(item)==nil;if not(field.omitEmpty and empty)then if not first then buf:put(",")end;first=false;__nuppPutString(buf,field.jsonName or field.name,path);buf:put(":");__nuppWriteValue(item,field.jsonType,buf,state,path.."."..(field.jsonName or field.name))end end end;buf:put("}");__nuppLeave(value,state)end
 __nuppWriteValue=function(value,spec,buf,state,path)
-local kind=spec and spec.kind;if kind=="optional"then if value==nil then buf:put("null")else __nuppWriteValue(value,spec.value,buf,state,path)end;return elseif kind=="union"then if type(value)~="table"then error(path..": expected discriminated object",3)end;local selected=spec.choices[rawget(value,spec.tagField)];if not selected then error(path.."."..spec.jsonTag..": unknown discriminant",3)end;return __nuppWriteValue(value,selected,buf,state,path)elseif kind=="record"then local nested=__nuppDeriveTypes[spec.typeKey];if not nested then error(path..": derived JSON dependency is not loaded",3)end;return __nuppWriteObject(value,nested.schema.fields,nested.schema.unknown,buf,state,path)elseif kind=="string"then return __nuppPutString(buf,value,path)elseif kind=="boolean"then if type(value)~="boolean"then error(path..": expected boolean",3)end;buf:put(value and"true"or"false");return elseif kind=="literal"then if value~=spec.value then error(path..": literal value does not match",3)end;local base=type(value);if base=="string"then return __nuppPutString(buf,value,path)elseif base=="boolean"then buf:put(value and"true"or"false");return else kind="number"end end
+local kind=spec and spec.kind;if kind=="optional"then if value==nil then buf:put("null")else __nuppWriteValue(value,spec.value,buf,state,path)end;return elseif kind=="union"then if type(value)~="table"then error(path..": expected discriminated object",3)end;local selected=spec.choices[rawget(value,spec.tagField)];if not selected then error(path.."."..spec.jsonTag..": unknown discriminant",3)end;return __nuppWriteValue(value,selected,buf,state,path)elseif kind=="record"then local nested=__nuppDeriveTypes[spec.typeKey];if not nested then error(path..": derived JSON dependency is not loaded",3)end;return __nuppWriteObject(value,nested.schema.fields,nested.schema.unknown,buf,state,path)elseif kind=="string"then return __nuppPutString(buf,value,path)elseif kind=="boolean"then if type(value)~="boolean"then error(path..": expected boolean",3)end;buf:put(value and"true"or"false");return elseif kind=="enum"then if type(value)~="string"then error(path..": expected string",3)end;local found=false;for index=1,#spec.values do if spec.values[index]==value then found=true;break end end;if not found then error(path..": value is not one of the allowed strings",3)end;return __nuppPutString(buf,value,path)elseif kind=="literal"then if value~=spec.value then error(path..": literal value does not match",3)end;local base=type(value);if base=="string"then return __nuppPutString(buf,value,path)elseif base=="boolean"then buf:put(value and"true"or"false");return else kind="number"end end
 if kind=="number"or kind=="float"or kind=="integer"then local number=tonumber(value);if not number or not __nuppFinite(number)then error(path..": expected finite number",3)end;if kind=="integer"and(number%1~=0 or spec.minimum and number<spec.minimum or spec.maximum and number>spec.maximum)then error(path..": integer is out of range",3)end;buf:put(string.format("%.17g",number):lower());return end
 if type(value)~="table"then error(path..": expected table",3)end;if kind=="array"then __nuppEnter(value,state,path);local count,maximum=0,0;for key in pairs(value)do if type(key)~="number"or key%1~=0 or key<1 then error(path..": expected dense array",3)end;count=count+1;if key>maximum then maximum=key end end;if count~=maximum then error(path..": expected dense array",3)end;buf:put("[");for i=1,maximum do if i>1 then buf:put(",")end;__nuppWriteValue(value[i],spec.value,buf,state,path.."["..i.."]")end;buf:put("]");__nuppLeave(value,state);return elseif kind=="tuple"then __nuppEnter(value,state,path);for key in pairs(value)do if type(key)~="number"or key%1~=0 or key<1 or key>#spec.items then error(path..": tuple shape does not match",3)end end;buf:put("[");for i,item in ipairs(spec.items)do if i>1 then buf:put(",")end;__nuppWriteValue(value[i],item,buf,state,path.."["..i.."]")end;buf:put("]");__nuppLeave(value,state);return elseif kind=="map"then __nuppEnter(value,state,path);buf:put("{");local keys={};for key in pairs(value)do if type(key)~="string"then error(path..": JSON map key is not a string",3)end;keys[#keys+1]=key end;table.sort(keys);for i,key in ipairs(keys)do if i>1 then buf:put(",")end;__nuppPutString(buf,key,path);buf:put(":");__nuppWriteValue(value[key],spec.value,buf,state,path.."."..key)end;buf:put("}");__nuppLeave(value,state);return elseif kind=="shape"then return __nuppWriteObject(value,spec.fields,spec.unknown,buf,state,path)end;error(path..": unsupported JSON value",3)end
 local __nuppDecodeValue
 local function __nuppDecodeObject(value,entry,path)
 if type(value)~="table"then return false,nil,path..": expected object"end;local schema=entry.schema;local known={};local out={};for _,field in ipairs(schema.fields)do if not field.omit then local key=field.jsonName or field.name;known[key]=true;local raw=rawget(value,key);if raw==nil then if field.default then local ok,result=pcall(__nuppDefaultValue,field.default);if not ok then return false,nil,path.."."..key..": "..tostring(result)end;if result~=nil then out[field.name]=result end elseif field.jsonType and field.jsonType.kind=="optional"then else return false,nil,path.."."..key..": required field is absent"end else local ok,result,err=__nuppDecodeValue(raw,field.jsonType,entry,path.."."..key);if not ok then return false,nil,err end;if result~=nil then out[field.name]=result end end elseif field.default then local result=__nuppDefaultValue(field.default);if result~=nil then out[field.name]=result end end end;if schema.unknown~="ignore"then for key in pairs(value)do if not known[key]then return false,nil,path..": unknown field "..string.format("%q",tostring(key))end end end;return true,setmetatable(out,entry.mt),nil end
 __nuppDecodeValue=function(value,spec,entry,path)
-local kind=spec and spec.kind;if kind=="optional"then if value==entry.decoder.NULL then return true,nil,nil end;return __nuppDecodeValue(value,spec.value,entry,path)elseif value==entry.decoder.NULL then return false,nil,path..": null is not allowed"elseif kind=="union"then if type(value)~="table"then return false,nil,path..": expected discriminated object"end;local tag=rawget(value,spec.jsonTag);local selected=spec.choices[tag];if not selected then return false,nil,path.."."..spec.jsonTag..": unknown discriminant"end;return __nuppDecodeValue(value,selected,entry,path)elseif kind=="record"then local nested=__nuppDeriveTypes[spec.typeKey];if not nested then return false,nil,path..": derived JSON dependency is not loaded"end;__nuppDerive.jsonCodec(nested);return __nuppDecodeObject(value,nested,path)elseif kind=="string"then return type(value)=="string",value,type(value)=="string"and nil or path..": expected string"elseif kind=="boolean"then return type(value)=="boolean",value,type(value)=="boolean"and nil or path..": expected boolean"elseif kind=="literal"then return value==spec.value,value,value==spec.value and nil or path..": literal value does not match"elseif kind=="number"or kind=="float"or kind=="integer"then if type(value)~="number"or not __nuppFinite(value)then return false,nil,path..": expected finite number"end;if kind=="integer"and(value%1~=0 or spec.minimum and value<spec.minimum or spec.maximum and value>spec.maximum)then return false,nil,path..": expected integer in range"end;return true,value,nil end
+local kind=spec and spec.kind;if kind=="optional"then if value==entry.decoder.NULL then return true,nil,nil end;return __nuppDecodeValue(value,spec.value,entry,path)elseif value==entry.decoder.NULL then return false,nil,path..": null is not allowed"elseif kind=="union"then if type(value)~="table"then return false,nil,path..": expected discriminated object"end;local tag=rawget(value,spec.jsonTag);local selected=spec.choices[tag];if not selected then return false,nil,path.."."..spec.jsonTag..": unknown discriminant"end;return __nuppDecodeValue(value,selected,entry,path)elseif kind=="record"then local nested=__nuppDeriveTypes[spec.typeKey];if not nested then return false,nil,path..": derived JSON dependency is not loaded"end;__nuppDerive.jsonCodec(nested);return __nuppDecodeObject(value,nested,path)elseif kind=="string"then return type(value)=="string",value,type(value)=="string"and nil or path..": expected string"elseif kind=="boolean"then return type(value)=="boolean",value,type(value)=="boolean"and nil or path..": expected boolean"elseif kind=="enum"then if type(value)~="string"then return false,nil,path..": expected string"end;for index=1,#spec.values do if spec.values[index]==value then return true,value,nil end end;return false,nil,path..": value is not one of the allowed strings"elseif kind=="literal"then return value==spec.value,value,value==spec.value and nil or path..": literal value does not match"elseif kind=="number"or kind=="float"or kind=="integer"then if type(value)~="number"or not __nuppFinite(value)then return false,nil,path..": expected finite number"end;if kind=="integer"and(value%1~=0 or spec.minimum and value<spec.minimum or spec.maximum and value>spec.maximum)then return false,nil,path..": expected integer in range"end;return true,value,nil end
 if type(value)~="table"then return false,nil,path..": expected table"end;if kind=="array"then local out={};local count=#value;for key in pairs(value)do if type(key)~="number"or key%1~=0 or key<1 or key>count then return false,nil,path..": expected dense array"end end;for i=1,count do local ok,result,err=__nuppDecodeValue(value[i],spec.value,entry,path.."["..i.."]");if not ok then return false,nil,err end;out[i]=result end;return true,out,nil elseif kind=="tuple"then if#value~=#spec.items then return false,nil,path..": tuple length does not match"end;local out={};for i,item in ipairs(spec.items)do local ok,result,err=__nuppDecodeValue(value[i],item,entry,path.."["..i.."]");if not ok then return false,nil,err end;out[i]=result end;return true,out,nil elseif kind=="map"then local out={};for key,item in pairs(value)do if type(key)~="string"then return false,nil,path..": expected string map key"end;local ok,result,err=__nuppDecodeValue(item,spec.value,entry,path.."."..key);if not ok then return false,nil,err end;out[key]=result end;return true,out,nil elseif kind=="shape"then local fake={schema={fields=spec.fields,unknown=spec.unknown or"reject"},mt=nil,decoder=entry.decoder};local ok,result,err=__nuppDecodeObject(value,fake,path);if ok then setmetatable(result,nil)end;return ok,result,err end;return false,nil,path..": unsupported JSON value"end
 function __nuppDerive.register(key,mt,schema)
 local entry={key=key,mt=mt,schema=schema};rawset(mt,"__nuppDeriveKey",key);local json=schema.data and schema.data.json;if json then schema.fields=json.fields;schema.unknown=json.unknown;local decoder=__nuppData.json.newJSON();decoder.decodeArrayWithArrayMt(false);decoder.decodeMaxDepth(128);decoder.decodeInvalidNumbers(false);entry.decoder=decoder;local codec={fingerprint="derive-json-v1|emit=1|decode=cjson|arraymt=false|maxdepth=128|invalid=false|schema="..schema.fingerprint};function codec:encode(value)local out={};for _,field in ipairs(schema.fields)do if not field.omit then local item=rawget(value,field.name);local empty=item==nil or item==""or item==false or type(item)=="table"and next(item)==nil;if item~=nil and not(field.omitEmpty and empty)then out[field.jsonName or field.name]=item end end end;return out end;function codec:decode(value)local ok,result,err=__nuppDecodeObject(value,entry,"$");if ok then return result,nil end;return nil,err end;entry.codec=codec end;__nuppDeriveTypes[key]=entry;return entry end
@@ -95456,6 +107017,649 @@ template . REMOTE_STEPS = REMOTE_STEPS
 return template
 
 end
+package.preload["nupp.compiler.trace_bytecode"] = function(...)
+_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath);
+
+
+
+
+
+
+
+
+
+local trace = require ( "nupp._trace" )
+local hash = require ( "nupp.compiler.build.hash" )
+
+local bytecode = { }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+local BACK_EDGE = {
+FORL = true ,
+IFORL = true ,
+JFORL = true ,
+ITERL = true ,
+IITERL = true ,
+JITERL = true ,
+LOOP = true ,
+ILOOP = true ,
+JLOOP = true ,
+}
+
+local function instructionsOf ( util , bc , fn )
+local out = { }
+local pc = 0
+while true do
+local raw = util . funcbc ( fn , pc )
+if not raw then
+return out
+end
+local rendered = bc . line ( fn , pc , "" )
+local op = rendered : match ( "^%s*%d+%s+=?>?%s*([A-Z][A-Z0-9]*)" ) or "?"
+local located = util . funcinfo ( fn , pc )
+local shownJump = tonumber ( rendered : match ( "=> (%d+)" ) )
+out [
+# out + 1
+] = {
+pc = pc ,
+op = op ,
+text = rendered : gsub ( "\n$" , "" ) ,
+line = located and located . currentline or nil ,
+jump = shownJump ,
+}
+pc = pc + 1
+end
+end
+
+local function addUnique ( list , value )
+for _ , present in ipairs ( list ) do
+if present == value then
+return
+end
+end
+list [ # list + 1 ] = value
+end
+
+local function controlFlow ( instructions )
+local count = # instructions
+local successors , predecessors = { } , { }
+for pc = 0 , count - 1 do
+successors [ pc ] , predecessors [ pc ] = { } , { }
+end
+local function edge ( from , to )
+if to and to >= 0 and to < count then
+addUnique ( successors [ from ] , to )
+addUnique ( predecessors [ to ] , from )
+end
+end
+
+for _ , ins in ipairs ( instructions ) do
+local op , pc = ins . op , ins . pc
+if op : sub ( 1 , 3 ) == "RET" or op == "CALLT" or op == "CALLMT" then
+
+elseif op == "JMP" or op == "UCLO" then
+edge ( pc , ins . jump )
+elseif BACK_EDGE [ op ] then
+edge ( pc , ins . jump )
+edge ( pc , pc + 1 )
+elseif op : sub ( 1 , 2 ) == "IS" then
+
+edge ( pc , pc + 1 )
+edge ( pc , pc + 2 )
+elseif ins . jump then
+edge ( pc , pc + 1 )
+edge ( pc , ins . jump )
+else
+edge ( pc , pc + 1 )
+end
+end
+
+local reachable = { }
+local pending = { 0 }
+while # pending > 0 do
+local pc = table . remove ( pending )
+if not reachable [ pc ] then
+reachable [ pc ] = true
+for _ , following in ipairs ( successors [ pc ] or { } ) do
+pending [ # pending + 1 ] = following
+end
+end
+end
+
+local all = { }
+for pc = 0 , count - 1 do
+if reachable [ pc ] then
+all [ pc ] = true
+end
+end
+local dominators = { }
+for pc = 0 , count - 1 do
+if reachable [ pc ] then
+dominators [ pc ] = pc == 0 and { [ 0 ] = true } or { }
+if pc ~= 0 then
+for candidate in pairs ( all ) do
+dominators [ pc ] [ candidate ] = true
+end
+end
+end
+end
+local changed = true
+while changed do
+changed = false
+for pc = 1 , count - 1 do
+if reachable [ pc ] then
+local nextSet = { [ pc ] = true }
+local first = true
+for _ , before in ipairs ( predecessors [ pc ] ) do
+if reachable [ before ] then
+if first then
+for candidate in pairs ( dominators [ before ] ) do
+nextSet [ candidate ] = true
+end
+first = false
+else
+for candidate in pairs ( nextSet ) do
+if candidate ~= pc and not dominators [ before ] [ candidate ] then
+nextSet [ candidate ] = nil
+end
+end
+end
+end
+end
+local nodeChanged = false
+for candidate in pairs ( dominators [ pc ] ) do
+if not nextSet [ candidate ] then
+nodeChanged = true
+break
+end
+end
+if not nodeChanged then
+for candidate in pairs ( nextSet ) do
+if not dominators [ pc ] [ candidate ] then
+nodeChanged = true
+break
+end
+end
+end
+changed = changed or nodeChanged
+dominators [ pc ] = nextSet
+end
+end
+end
+
+local byHeader = { }
+for from , list in pairs ( successors ) do
+for _ , to in ipairs ( list ) do
+if to <= from and dominators [ from ] and dominators [ from ] [ to ] then
+local loop = byHeader [ to ]
+if not loop then
+loop = { header = to , latches = { } , nodes = { [ to ] = true } }
+byHeader [ to ] = loop
+end
+loop . latches [ # loop . latches + 1 ] = from
+local backwards = { from }
+while # backwards > 0 do
+local pc = table . remove ( backwards )
+if not loop . nodes [ pc ] then
+loop . nodes [ pc ] = true
+for _ , before in ipairs ( predecessors [ pc ] or { } ) do
+backwards [ # backwards + 1 ] = before
+end
+end
+end
+end
+end
+end
+local loops = { }
+for _ , loop in pairs ( byHeader ) do
+loop . size = 0
+for _ in pairs ( loop . nodes ) do
+loop . size = loop . size + 1
+end
+table . sort ( loop . latches )
+loops [ # loops + 1 ] = loop
+end
+table . sort ( loops , function ( left , right )
+if left . size ~= right . size then
+return left . size < right . size
+end
+return left . header < right . header
+end )
+
+return {
+successors = successors ,
+predecessors = predecessors ,
+reachable = reachable ,
+dominators = dominators ,
+loops = loops
+}
+end
+
+local function classify ( instructions )
+local cfg = controlFlow ( instructions )
+local findings = { }
+for _ , ins in ipairs ( instructions ) do
+local owner
+for _ , loop in ipairs ( cfg . loops ) do
+if loop . nodes [ ins . pc ] then
+owner = loop
+break
+end
+end
+if owner then
+ins . inLoop = true
+ins . loopHeader = owner . header
+local reason = trace . forOpcode ( ins . op )
+if reason then
+local must = true
+for _ , latch in ipairs ( owner . latches ) do
+must = must and cfg . dominators [ latch ] and cfg . dominators [ latch ] [ ins . pc ] or false
+end
+local reachability = must and "must" or "may"
+local finding = {
+reason = reason . id ,
+class = reason . class ,
+reachability = reachability ,
+pc = ins . pc ,
+opcode = ins . op ,
+line = ins . line ,
+loop = { header = owner . header , latches = owner . latches } ,
+explanation = reason . explanation ,
+repair = reason . repair ,
+}
+findings [ # findings + 1 ] = finding
+ins . traceReason = reason . id
+ins . traceReachability = reachability
+
+
+if must then
+ins . unrecordable = ins . op == "FNEW" and "builds a function" or "closes an upvalue"
+end
+end
+end
+end
+
+return findings
+end
+
+local function childrenOf ( util , fn )
+local out = { }
+local index = 0
+while true do
+local ok , constant = pcall ( util . funck , fn , - ( index + 1 ) )
+if not ok or constant == nil then
+return out
+end
+if type ( constant ) == "proto" or type ( constant ) == "function" then
+out [ # out + 1 ] = constant
+end
+index = index + 1
+end
+end
+
+local function collect ( util , bc , fn , depth , into , seen )
+if seen [ fn ] then
+return
+end
+seen [ fn ] = true
+local info = util . funcinfo ( fn )
+local instructions = instructionsOf ( util , bc , fn )
+local findings = classify ( instructions )
+into [
+# into + 1
+] = {
+what = depth == 0 and "chunk" or "function" ,
+depth = depth ,
+firstLine = info . linedefined ,
+lastLine = info . lastlinedefined ,
+instructions = instructions ,
+findings = findings ,
+}
+for _ , child in ipairs ( childrenOf ( util , fn ) ) do
+collect ( util , bc , child , depth + 1 , into , seen )
+end
+end
+
+function bytecode . analyze ( chunk )
+local util = require ( "jit.util" )
+local bc = require ( "jit.bc" )
+local functions = { }
+collect ( util , bc , chunk , 0 , functions , { } )
+local blockers = 0
+local mustBlockers = 0
+local risks = 0
+for _ , fn in ipairs ( functions ) do
+for _ , finding in ipairs ( fn . findings ) do
+if finding . class == "blocker" then
+blockers = blockers + 1
+if finding . reachability == "must" then
+mustBlockers = mustBlockers + 1
+end
+elseif finding . class == "risk" then
+risks = risks + 1
+end
+end
+end
+
+return {
+profile = trace . profile ( ) ,
+reasonCatalog = { id = trace . CATALOG_ID , version = trace . CATALOG_VERSION } ,
+bytecodeFingerprint = hash . sha256 ( string . dump ( chunk ) ) ,
+functions = functions ,
+blockers = blockers ,
+mustBlockers = mustBlockers ,
+risks = risks ,
+}
+end
+
+return bytecode
+
+end
+package.preload["nupp.compiler.trace_source"] = function(...)
+_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath);
+
+local cst = require ( "nupp.compiler.cst" )
+local trace = require ( "nupp._trace" )
+local analysisMod = require ( "nupp.compiler.analysis" )
+
+local source = { }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+local NESTED = {
+localFuncStmt = true ,
+funcStmt = true ,
+inlineMethod = true ,
+constructorDecl = true ,
+funcExpr = true ,
+shortfn = true ,
+}
+
+local function nameOf ( info )
+local node = info and info . node
+local name = node and ( node . name or node . token )
+if name then
+if name . text then
+return name . text
+end
+if name . method and name . method . text then
+return name . method . text
+end
+if name . base and name . base . text then
+return name . base . text
+end
+end
+
+return "<function>"
+end
+
+local function disabled ( hazard )
+local body = hazard . body
+local definition = body and body . jitDefinition or nil
+return (
+body and body . jitDisabled
+) or (
+definition and definition . jitDisabled
+) or (
+hazard . disabledBody and hazard . disabledBody . jitDisabled
+) or ( hazard . disabledDefinition and hazard . disabledDefinition . jitDisabled ) or false
+end
+
+local function callsIn ( info , queries , checker )
+local edges , unknown = { } , { }
+local function walk ( node )
+if not node or cst . isToken ( node ) then
+return
+end
+if NESTED [ node . kind ] then
+return
+end
+if node . kind == "call" or node . kind == "methodCall" then
+local callee = queries . callee ( node )
+if callee then
+edges [ # edges + 1 ] = { at = node , callee = callee }
+else
+local obj = node . obj
+local exact = obj
+and obj . exactCallExport
+or obj
+and obj . token
+and obj . token . definition
+and obj . token . definition . exactCallExport
+or nil
+local imported = exact
+and checker . env
+and checker . env . resolveCallGuarantees
+and checker . env . resolveCallGuarantees (
+checker . env ,
+exact . module ,
+exact . member
+) or nil
+if imported then
+edges [ # edges + 1 ] = { at = node , imported = imported }
+else
+unknown [ # unknown + 1 ] = node
+end
+end
+end
+for _ , child in ipairs ( node ) do
+walk ( child )
+end
+end
+
+walk ( info . body and info . body . body )
+
+return edges , unknown
+end
+
+
+function source . run (
+result ,
+checker ,
+facts ,
+queries
+)
+local functions = facts . functions or { }
+local byBody = { }
+for _ , info in ipairs ( functions ) do
+info . traceName = nameOf ( info )
+info . traceLocal = { }
+info . traceEdges , info . traceUnknownCalls = callsIn ( info , queries , checker )
+if info . body then
+byBody [ info . body ] = info
+end
+end
+
+
+
+for _ , hazard in ipairs ( checker . jitHazards or { } ) do
+if not disabled ( hazard ) then
+local reason = trace . forSource ( hazard . code )
+local finding = {
+reason = reason and reason . id or "jit/runtime-unknown" ,
+class = reason and reason . class or "risk" ,
+at = hazard . at ,
+body = hazard . body ,
+message = hazard . message ,
+help = reason and reason . repair or hazard . help ,
+code = hazard . code ,
+}
+local info = byBody [ hazard . body ]
+if info then
+info . traceLocal [ # info . traceLocal + 1 ] = finding
+end
+if not hazard . suppressed or hazard . body and hazard . body . jitRequired then
+checker . diag (
+hazard . body and hazard . body . jitRequired and "NUPP2707" or hazard . code ,
+hazard . at ,
+hazard . message ,
+nil ,
+{
+help = finding . help ,
+notes = { ( "trace classification: %s (%s)" ) : format ( finding . class , finding . reason ) , } ,
+}
+)
+end
+end
+end
+
+local disabledReason = assert ( trace . reason ( "jit/disabled-callee" ) )
+local dynamicReason = assert ( trace . reason ( "jit/dynamic-call" ) )
+for _ , info in ipairs ( functions ) do
+for _ , at in ipairs ( info . traceUnknownCalls ) do
+info . traceLocal [
+# info . traceLocal + 1
+] = {
+reason = dynamicReason . id ,
+class = dynamicReason . class ,
+at = at ,
+body = info . body ,
+message = dynamicReason . explanation ,
+}
+end
+info . traceFindings = { }
+local seen = { }
+local function visit ( current , path , firstCall )
+if seen [ current ] then
+return
+end
+seen [ current ] = true
+for _ , finding in ipairs ( current . traceLocal or { } ) do
+local copy = { }
+for key , value in pairs ( finding ) do
+copy [ key ] = value
+end
+copy . callPath = { }
+for index , name in ipairs ( path ) do
+copy . callPath [ index ] = name
+end
+copy . callAt = firstCall
+info . traceFindings [ # info . traceFindings + 1 ] = copy
+end
+for _ , edge in ipairs ( current . traceEdges or { } ) do
+local callee = edge . callee
+local nextPath = { }
+for index , name in ipairs ( path ) do
+nextPath [ index ] = name
+end
+local imported = edge . imported
+nextPath [ # nextPath + 1 ] = imported and imported . identity or callee . traceName or nameOf ( callee )
+if imported then
+for _ , finding in ipairs ( imported . traceFindings or { } ) do
+local copy = { }
+for key , value in pairs ( finding ) do
+copy [ key ] = value
+end
+copy . callPath = { }
+for index , name in ipairs ( nextPath ) do
+copy . callPath [ index ] = name
+end
+for _ , name in ipairs ( finding . callPath or { } ) do
+if name ~= imported . identity then
+copy . callPath [ # copy . callPath + 1 ] = name
+end
+end
+copy . at = edge . at
+copy . body = imported
+copy . callAt = firstCall or edge . at
+info . traceFindings [ # info . traceFindings + 1 ] = copy
+end
+elseif disabled ( { body = callee . body , disabledDefinition = callee . definition } ) then
+info . traceFindings [
+# info . traceFindings + 1
+] = {
+reason = disabledReason . id ,
+class = disabledReason . class ,
+at = edge . at ,
+body = callee . body ,
+message = disabledReason . explanation ,
+help = disabledReason . repair ,
+callPath = nextPath ,
+callAt = firstCall or edge . at ,
+}
+else
+visit ( callee , nextPath , firstCall or edge . at )
+end
+end
+end
+
+visit ( info , { info . traceName } , nil )
+if info . body then
+info . body . traceSummary = {
+name = info . traceName ,
+localFindings = info . traceLocal ,
+findings = info . traceFindings ,
+}
+end
+
+if info . body and info . body . jitRequired and not info . body . jitDisabled then
+for _ , finding in ipairs ( info . traceFindings ) do
+local reason = trace . reason ( finding . reason )
+local inherited = finding . body ~= info . body
+if inherited and reason and reason . contractSeverity == "error" then
+local path = table . concat ( finding . callPath or { } , " -> " )
+local related = finding . at and checker . related ( finding . at , "the recorder blocker is here" ) or nil
+checker . diag (
+"NUPP2707" ,
+finding . callAt or info . node ,
+(
+"@jit call path %s reaches %s: %s"
+) : format ( path , finding . reason , finding . message or reason . explanation or "recorder blocker" ) ,
+nil ,
+{
+help = finding . help or reason . repair ,
+related = related and { related } or nil ,
+notes = { ( "trace classification: %s (%s)" ) : format ( finding . class , finding . reason ) , } ,
+}
+)
+end
+end
+end
+end
+
+local analysis = {
+profile = trace . profile ( ) ,
+reasonCatalog = { id = trace . CATALOG_ID , version = trace . CATALOG_VERSION } ,
+functions = functions ,
+}
+result . traceAnalysis = analysis
+
+return analysis
+end
+
+return source
+
+end
 package.preload["nupp.compiler.typeblueprint"] = function(...)
 _G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath);
 
@@ -96185,6 +108389,9 @@ types.CapabilityFacts = {} types.CapabilityFacts.__index = types.CapabilityFacts
 
 
 
+
+
+
 types.Capability = {} types.Capability.__index = types.Capability
 
 
@@ -96267,6 +108474,16 @@ types.GenericAlias = {} types.GenericAlias.__index = types.GenericAlias
 
 
 types.Func = {} types.Func.__index = types.Func
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -96569,6 +108786,10 @@ types.AssociatedLookup = {} types.AssociatedLookup.__index = types.AssociatedLoo
 
 
 types.Nominal = {} types.Nominal.__index = types.Nominal
+
+
+
+
 
 
 
@@ -97242,7 +109463,8 @@ prior . foreign ,
 prior . constParams ,
 prior . paramKinds ,
 prior . partitionResults ,
-prior . comptimeOnly
+prior . comptimeOnly ,
+prior . explicitPreserves
 )
 seen [ prior ] = nil
 seen [ merged ] = true
@@ -97767,6 +109989,131 @@ function types . valueSlot ( t , facts )
 return setmetatable({ payload =  types . unwrapOwnership ( t ) ,  capability =  types . capability ( t , facts ) }, types.ValueSlot)
 end
 
+
+
+
+local function regionAppend ( path , kind , value )
+return ( path or "" ) .. "/" .. kind .. tostring ( # value ) .. ":" .. value
+end
+
+function types . regionField ( path , name )
+return regionAppend ( path , "F" , name )
+end
+
+function types . regionTupleSlot ( path , slot )
+return regionAppend ( path , "T" , tostring ( slot ) )
+end
+
+function types . regionDeref ( path )
+return regionAppend ( path , "D" , "" )
+end
+
+function types . regionIndex ( path , index )
+return regionAppend ( path , index and "I" or "U" , index and tostring ( index ) or "" )
+end
+
+
+
+function types . regionRange ( path , first , last )
+if not first or not last then
+return regionAppend ( path , "U" , "" )
+end
+
+return regionAppend ( path , "R" , tostring ( first ) .. ":" .. tostring ( last ) )
+end
+
+function types . regionPartition ( path , side )
+return regionAppend ( path , "P" , side )
+end
+
+local function regionSegments ( path )
+
+
+
+local result = { }
+path = path or ""
+local at = 1
+while at <= # path do
+if path : sub ( at , at ) ~= "/" then
+
+
+local legacy = path : sub ( at , at )
+result [ # result + 1 ] = { kind = "P" , value = legacy == "L" and "left" or "right" }
+at = at + 1
+else
+local kind = path : sub ( at + 1 , at + 1 )
+local colon = path : find ( ":" , at + 2 , true )
+if not colon then
+return { { kind = "U" , value = "" } }
+end
+local length = tonumber ( path : sub ( at + 2 , colon - 1 ) )
+if not length then
+return { { kind = "U" , value = "" } }
+end
+local value = path : sub ( colon + 1 , colon + length )
+result [ # result + 1 ] = { kind = kind , value = value }
+at = colon + length + 1
+end
+end
+
+return result
+end
+
+function types . regionsOverlap ( left , right )
+local a , b = regionSegments ( left ) , regionSegments ( right )
+local common = math . min ( # a , # b )
+for j = 1 , common do
+local x , y = a [ j ] , b [ j ]
+if x . kind == "U" or y . kind == "U" then
+return true
+end
+if x . kind == "R" and y . kind == "R" then
+local xf , xl = x . value : match ( "^(-?%d+):(-?%d+)$" )
+local yf , yl = y . value : match ( "^(-?%d+):(-?%d+)$" )
+if not xf or not yf then
+return true
+end
+if tonumber ( xl ) < tonumber ( yf ) or tonumber ( yl ) < tonumber ( xf ) then
+return false
+end
+elseif x . kind == "R" and y . kind == "I" or x . kind == "I" and y . kind == "R" then
+local range , index = x . kind == "R" and x or y , x . kind == "I" and x or y
+local first , last = range . value : match ( "^(-?%d+):(-?%d+)$" )
+local at = tonumber ( index . value )
+if not first or not at then
+return true
+end
+if at < tonumber ( first ) or at > tonumber ( last ) then
+return false
+end
+elseif x . kind ~= y . kind or x . value ~= y . value then
+return false
+end
+end
+
+return true
+end
+
+function types . regionContains ( parent , child )
+local a , b = regionSegments ( parent ) , regionSegments ( child )
+if # a > # b then
+return false
+end
+for j = 1 , # a do
+if a [ j ] . kind ~= b [ j ] . kind or a [ j ] . value ~= b [ j ] . value then
+return false
+end
+end
+
+return true
+end
+
+function types . regionLastPartition ( path )
+local segments = regionSegments ( path )
+local last = segments [ # segments ]
+return last and last . kind == "P" and last . value or nil
+end
+
 local function preservedPath ( t , target , seen )
 if types . unwrapOwnership ( t ) . id == target . id then
 return { }
@@ -97815,7 +110162,12 @@ if not consider ( tostring ( j ) , child ) then
 return nil
 end
 end
-elseif t . tag == "union" then
+elseif t . tag == "union" or t . tag == "intersection" then
+
+
+
+
+
 for _ , member in ipairs ( t . members ) do
 if member ~= types . nil_ then
 local path = preservedPath ( member , target , seen )
@@ -97826,6 +110178,23 @@ end
 found = path
 end
 end
+end
+elseif t . tag == "neutral" and t . op == "mapped" and not t . remap then
+
+
+
+
+local keys = t . keys
+local value = t . value
+local subject = keys and keys . tag == "neutral" and keys . op == "keyof" and keys . subject or nil
+if subject
+and value
+and value . tag == "neutral"
+and value . op == "member"
+and value . subject == subject
+and value . key == t . binder
+then
+found = preservedPath ( subject , target , seen )
 end
 end
 seen [ t ] = nil
@@ -97860,10 +110229,10 @@ end
 
 
 
-function types . withOwnershipPayload ( source , payload )
+function types . withOwnershipPayload ( source , payload , selectedPath )
 local slot = types . valueSlot ( source )
 if slot . capability . obligation then
-local path = preservedPath ( payload , slot . payload )
+local path = selectedPath or preservedPath ( payload , slot . payload )
 if path and # path > 0 then
 local cleanups = { }
 for j , cleanup in ipairs ( types . capabilityCleanups ( slot . capability ) ) do
@@ -97889,6 +110258,33 @@ return types . pinned ( payload )
 end
 
 return payload
+end
+
+
+
+function types . preservationPath ( payload , source )
+local target = types . unwrapOwnership ( source )
+local path = preservedPath ( payload , target )
+if path then
+return path
+end
+
+
+
+
+if target . tag == "union" then
+local rest = { }
+for _ , member in ipairs ( target . members ) do
+if member ~= types . nil_ then
+rest [ # rest + 1 ] = member
+end
+end
+if # rest > 0 and # rest < # target . members then
+return preservedPath ( payload , types . union ( rest ) )
+end
+end
+
+return nil
 end
 
 local function packTailId ( tail )
@@ -98192,7 +110588,8 @@ foreign ,
 constParams ,
 paramKinds ,
 partitionResults ,
-comptimeOnly
+comptimeOnly ,
+explicitPreserves
 )
 
 
@@ -98204,6 +110601,7 @@ local pids = { }
 local rids = { }
 local modes = { }
 local names = { }
+local preservesPaths = { }
 for j , p in ipairs ( params ) do
 pids [ j ] = p . id
 modes [ j ] = paramModes and paramModes [ j ] or "plain"
@@ -98287,6 +110685,13 @@ for result = 1 , # rets do
 local source = preservesResults [ result ]
 if source then
 key = key .. "|preserves" .. tostring ( result ) .. ":" .. tostring ( source )
+local path = params [ source ] and types . preservationPath ( rets [ result ] , params [ source ] ) or nil
+if path then
+preservesPaths [ result ] = path
+key = key .. "@" .. table . concat ( path , "." )
+else
+key = key .. "@ambiguous"
+end
 end
 end
 end
@@ -98318,6 +110723,17 @@ if comptimeOnly then
 key = key .. "|comptime"
 end
 local unlabeledId = key
+if explicitPreserves then
+local written = { }
+for result = 1 , # rets do
+if explicitPreserves [ result ] then
+written [ # written + 1 ] = tostring ( result )
+end
+end
+if # written > 0 then
+key = key .. "|written-preserves(" .. table . concat ( written , "," ) .. ")"
+end
+end
 if paramNames then
 key = key .. "|names(" .. table . concat ( names , "," ) .. ")"
 end
@@ -98344,7 +110760,9 @@ typeBounds ,  borrowsParam =
 borrowsParam ,  borrowsSelf =
 borrowsSelf ,  borrowsParams =
 borrowsParams ,  preservesResults =
-preservesResults ,  partitionResults =
+preservesResults ,  explicitPreserves =
+explicitPreserves ,  preservesPaths =
+next ( preservesPaths ) and preservesPaths or nil ,  partitionResults =
 partitionResults ,  foreign =
 foreign or nil ,  ffiOut =
 ffiOut ,  noreturn =
@@ -98409,7 +110827,8 @@ fn . foreign ,
 fn . constParams ,
 fn . paramKinds ,
 fn . partitionResults ,
-fn . comptimeOnly
+fn . comptimeOnly ,
+fn . explicitPreserves
 )
 end
 
@@ -98449,7 +110868,8 @@ true ,
 fn . constParams ,
 fn . paramKinds ,
 fn . partitionResults ,
-fn . comptimeOnly
+fn . comptimeOnly ,
+fn . explicitPreserves
 )
 end
 
@@ -98491,7 +110911,8 @@ fn . foreign ,
 fn . constParams ,
 fn . paramKinds ,
 fn . partitionResults ,
-fn . comptimeOnly
+fn . comptimeOnly ,
+fn . explicitPreserves
 )
 end
 
@@ -98530,7 +110951,8 @@ fn . foreign ,
 fn . constParams ,
 fn . paramKinds ,
 partitionResults ,
-fn . comptimeOnly
+fn . comptimeOnly ,
+fn . explicitPreserves
 )
 end
 
@@ -99487,6 +111909,188 @@ derive.Entry = {} derive.Entry.__index = derive.Entry
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 function derive . debug ( value , entry )
 return _G . nupp . __derive . debug ( value , entry . schema . data . debug )
 end
@@ -99623,6 +112227,256 @@ end
 
 
 return derive
+
+end
+package.preload["nupp.dynamic"] = function(...)
+_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;
+
+
+
+
+
+
+
+local dynamic = { }
+
+local STORE_REGISTRY_KEY = "__nuppDynamicStores"
+local stores = _G [ STORE_REGISTRY_KEY ]
+if not stores then
+stores = setmetatable ( { } , { __mode = "k" } )
+_G [ STORE_REGISTRY_KEY ] = stores
+end
+
+
+dynamic.Error = {} dynamic.Error.__index = dynamic.Error
+
+
+
+
+const Entry = {} Entry.__index = Entry
+
+
+
+
+
+
+
+
+dynamic.Handle = {} dynamic.Handle.__index = dynamic.Handle
+
+
+
+
+
+
+
+dynamic.ErasedHandle = {} dynamic.ErasedHandle.__index = dynamic.ErasedHandle
+
+
+
+
+
+
+
+dynamic.StoreState = {} dynamic.StoreState.__index = dynamic.StoreState
+
+
+
+
+
+
+
+
+function dynamic.StoreState:_put(value, cleanup, policy)
+assert ( not self . destroyed , "dynamic store is destroyed" )
+local slot = self . nextSlot
+self . nextSlot = slot + 1
+local generation = self . generations [ slot ] or 1
+self . entries [
+slot
+] = setmetatable({ value =  value ,  cleanup =  cleanup ,  policy =  policy ,  generation =  generation }, Entry)
+
+return setmetatable({ store =
+self ,  slot =
+slot ,  generation =
+generation ,  policy =
+policy }, dynamic.Handle)
+
+end
+
+
+
+
+
+
+function dynamic.StoreState:put(value)
+local _raw = value
+error ( "dynamic.Store.put must be lowered by the compiler" , 2 )
+end
+
+function dynamic.StoreState:with(handle, callback)
+
+
+
+
+local entry , problem = self : _entry ( handle )
+if not entry then
+return nil , problem
+end
+
+return callback ( entry . value ) , nil
+end
+
+function dynamic.StoreState:withExclusive(handle, callback)
+
+
+
+
+local entry , problem = self : _entry ( handle )
+if not entry then
+return nil , problem
+end
+
+return callback ( entry . value ) , nil
+end
+
+function dynamic.StoreState:take(handle)
+local entry , problem = self : _entry ( handle )
+if not entry then
+return nil , problem
+end
+self . entries [ handle . slot ] = nil
+self . generations [ handle . slot ] = entry . generation + 1
+
+return entry . value , nil
+end
+
+function dynamic.StoreState:remove(handle)
+local entry , problem = self : _entry ( handle )
+if not entry then
+return problem
+end
+self . entries [ handle . slot ] = nil
+self . generations [ handle . slot ] = entry . generation + 1
+entry . cleanup ( entry . value )
+
+return nil
+end
+
+function dynamic.StoreState:_entry(handle)
+if self . destroyed or handle . store ~= self then
+return nil , setmetatable({ code =
+"NUPP2614" ,  message =
+"dynamic handle names a destroyed or different store" }, dynamic.Error)
+
+end
+local entry = self . entries [ handle . slot ]
+if not entry or entry . generation ~= handle . generation then
+return nil , setmetatable({ code =  "NUPP2614" ,  message =  "dynamic handle is stale" }, dynamic.Error)
+end
+if entry . policy ~= handle . policy then
+return nil , setmetatable({ code =  "NUPP2613" ,  message =  "dynamic handle has the wrong type policy" }, dynamic.Error)
+end
+
+return entry , nil
+end
+
+
+function dynamic . StoreState . drop ( self )
+if self . destroyed then
+return
+end
+self . destroyed = true
+stores [ self ] = nil
+local first = nil
+local suppressed = 0
+for slot , entry in pairs ( self . entries ) do
+self . entries [ slot ] = nil
+self . generations [ slot ] = entry . generation + 1
+local ok , reason = pcall ( entry . cleanup , entry . value )
+if not ok then
+if first == nil then
+first = reason
+else
+suppressed = suppressed + 1
+end
+end
+end
+local _raw = self
+if first ~= nil then
+if suppressed > 0 then
+error ( tostring ( first ) .. " (suppressed " .. tostring ( suppressed ) .. " cleanup failure(s))" , 0 )
+end
+error ( first , 0 )
+end
+end
+
+local function destroyStore ( self )
+self : drop ( )
+end ;__nuppCleanups["nupp.dynamic#destroyStore"]=destroyStore
+
+__nuppCleanups["nupp.dynamic#destroyStore"]=destroyStore;
+
+function dynamic . newStore ( )
+local store = setmetatable({ entries =  { } ,  generations =  { } ,  nextSlot =  1 ,  destroyed =  false }, dynamic.StoreState)
+stores [ store ] = true
+
+return store
+end
+
+function dynamic . erase ( handle )
+return setmetatable({ store =
+handle . store ,  slot =
+handle . slot ,  generation =
+handle . generation ,  policy =
+handle . policy }, dynamic.ErasedHandle)
+
+end
+
+
+
+
+function dynamic . _recover ( handle , policy )
+if handle . policy ~= policy then
+return nil , setmetatable({ code =  "NUPP2613" ,  message =  "dynamic handle has the wrong type policy" }, dynamic.Error)
+end
+return ( setmetatable({ store =
+
+handle . store ,  slot =
+handle . slot ,  generation =
+handle . generation ,  policy =
+handle . policy }, dynamic.Handle)
+
+) , nil
+end
+
+
+
+
+
+
+function dynamic . recover ( handle , expected )
+error ( "dynamic.recover must be lowered by the compiler" , 2 )
+end
+
+
+
+_G . __nuppDynamicPolicyCount = function ( policy )
+local count = 0
+for store in pairs ( stores ) do
+if not store . destroyed then
+for _ , entry in pairs ( store . entries ) do
+if entry . policy == policy then
+count = count + 1
+end
+end
+end
+end
+
+return count
+end
+
+return dynamic
 
 end
 package.preload["nupp.format"] = function(...)
@@ -99951,11 +112805,25 @@ end
 if state . staging then
 error ( "nupp hot reload: patch names unloaded module " .. name , 2 )
 end
-module = { name = name , slots = { } , definitions = { } , loaded = false }
+module = { name = name , slots = { } , definitions = { } , policies = { } , loaded = false }
 state . modules [ name ] = module
 state . bySlots [ module . slots ] = module
 
 return module . slots
+end
+
+
+
+function hotreload . policy ( slots , key )
+local module = moduleForSlots ( slots )
+local staging = state . staging
+if not staging then
+module . policies [ key ] = true
+return
+end
+local policies = staging . policies [ module ] or { }
+staging . policies [ module ] = policies
+policies [ key ] = true
 end
 
 
@@ -100041,12 +112909,25 @@ local chunk , loadError = loadstring ( source , "@nupp-hot-patch" )
 if not chunk then
 return nil , tostring ( loadError )
 end
-local staging = { baseGeneration = baseGeneration , candidates = { } , byKey = { } }
+local staging = { baseGeneration = baseGeneration , candidates = { } , byKey = { } , policies = { } }
 state . staging = staging
 local ok , reason = pcall ( chunk )
 state . staging = nil
 if not ok then
 return nil , tostring ( reason )
+end
+local changedModules = { }
+for _ , candidate in ipairs ( staging . candidates ) do
+changedModules [ candidate . module ] = true
+end
+local policyCount = _G . __nuppDynamicPolicyCount
+for module in pairs ( changedModules ) do
+local candidatePolicies = staging . policies [ module ] or { }
+for policy in pairs ( module . policies or { } ) do
+if not candidatePolicies [ policy ] and policyCount and policyCount ( policy ) > 0 then
+return nil , "live dynamic capability policy changed; drain its store entries before reloading"
+end
+end
 end
 state . preparedSerial = state . preparedSerial + 1
 
@@ -100055,6 +112936,7 @@ baseGeneration = baseGeneration ,
 generation = baseGeneration + 1 ,
 serial = state . preparedSerial ,
 candidates = staging . candidates ,
+policies = staging . policies ,
 committed = false ,
 }
 end
@@ -100073,6 +112955,9 @@ end
 
 for _ , candidate in ipairs ( prepared . candidates ) do
 candidate . module . slots [ candidate . index ] = candidate . implementation
+end
+for module , policies in pairs ( prepared . policies or { } ) do
+module . policies = policies
 end
 prepared . committed = true
 state . generation = prepared . generation
@@ -100118,10 +113003,48 @@ _G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppD
 
 
 local suspension = require ( "nupp.suspension" )
+local http = { }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 local native = require ( "nupp.io.httpnative" )
-
-local http = { }
 
 
 
@@ -100530,8 +113453,7 @@ if self . _closed then
 return
 end
 self . _closed = true
-local transfer = self . _transfer
-transfer : close ( )
+self . _transfer : close ( )
 end
 
 
@@ -100539,8 +113461,7 @@ function http . Body . drop ( self )
 do
 if not self . _closed then
 self . _closed = true
-local transfer = self . _transfer
-transfer : close ( )
+self . _transfer : close ( )
 end
 end
 end
@@ -100548,8 +113469,7 @@ end
 local function destroyBody ( body )
 if not body . _closed then
 body . _closed = true
-local transfer = body . _transfer
-transfer : close ( )
+body . _transfer : close ( )
 end
 end ;__nuppCleanups["nupp.io.http#destroyBody"]=destroyBody
 
@@ -101124,7 +114044,7 @@ return http
 
 end
 package.preload["nupp.io.process"] = function(...)
-_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo value : drop ( ) end\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\nlocal function __nuppDestroyReader ( value )\ndo value : drop ( ) end\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\nlocal function __nuppDestroyWriter ( value )\ndo value : drop ( ) end\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\nlocal function __nuppDestroyBuffer ( value )\ndo value : drop ( ) end\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\nlocal function __nuppDestroyFile ( value )\ndo value : drop ( ) end\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\nlocal function __nuppDestroyTemporaryPath ( value )\ndo value : drop ( ) end\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\nlocal function __nuppDestroyScalarReader ( value )\ndo value : drop ( ) end\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\nlocal function __nuppDestroyScalarWriter ( value )\ndo value : drop ( ) end\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;
+_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;
 
 
 
@@ -102804,7 +115724,7 @@ _G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppD
 local zone = require ( "nupp.zone" )
 local jitProfile = require ( "jit.profile" )
 local jitUtil = require ( "jit.util" )
-local vmdef = require ( "jit.vmdef" )
+local traceRegistry = require ( "nupp._trace" )
 
 local profile = { }
 
@@ -102975,6 +115895,24 @@ profile.AbortSite = {} profile.AbortSite.__index = profile.AbortSite
 
 
 
+
+
+
+profile.TraceProfile = {} profile.TraceProfile.__index = profile.TraceProfile
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 profile.TraceReport = {} profile.TraceReport.__index = profile.TraceReport
 
 
@@ -102998,7 +115936,15 @@ profile.TraceReport = {} profile.TraceReport.__index = profile.TraceReport
 
 
 
+
+
+
+
+
+
 profile.TraceSession = {} profile.TraceSession.__index = profile.TraceSession
+
+
 
 
 
@@ -103363,57 +116309,11 @@ end
 
 
 
-local traceerr = vmdef . traceerr
-local bcnames = vmdef . bcnames
-
-
-
-local function opcodeName ( opcode )
-local start = opcode * 6 + 1
-return ( bcnames : sub ( start , start + 5 ) : gsub ( "%s+$" , "" ) )
-end
-
-
-
-
-local function abortReason ( errorCode , errorArg )
-if not errorCode then
-return "abort"
-end
-
-local format = traceerr [ errorCode ]
-if not format then
-return "error " .. tostring ( errorCode )
-end
-if format : find ( "NYI: bytecode" , 1 , true ) and type ( errorArg ) == "number" then
-return "NYI: bytecode " .. opcodeName ( errorArg )
-end
-if errorArg == nil then
-return format
-end
-
-local ok , filled = pcall ( string . format , format , errorArg )
-
-return ok and filled or format
-end
-
-
-
-
-local function classify ( reason )
+local function classify ( reason , reasonClass )
 if reason : find ( "blacklist" , 1 , true ) then
 return "blacklist"
 end
-if reason : find ( "leaving loop" , 1 , true ) then
-return "info"
-end
-if reason : find ( "inner loop" , 1 , true ) then
-return "info"
-end
-if reason : find ( "down-recursion" , 1 , true ) then
-return "info"
-end
-if reason : find ( "up-recursion" , 1 , true ) then
+if reasonClass == "stop" then
 return "info"
 end
 
@@ -103517,6 +116417,7 @@ error ( "profile.trace: a trace session is already running; stop it first" , 2 )
 end
 
 local opts = options or { }
+local selected = traceRegistry . profile ( )
 local session = setmetatable({ includeBenign =
 opts . includeBenign or false ,  startedAt =
 os . time ( ) ,  paused =
@@ -103524,7 +116425,17 @@ false ,  stopped =
 false ,  sites =
 { } ,  totalAborts =
 0 ,  blacklisted =
-0 ,  callback =
+0 ,  traceProfile =  setmetatable({ id =
+
+selected . id ,  luajitRevision =
+selected . luajitRevision ,  luajitVersion =
+selected . luajitVersion ,  architecture =
+selected . architecture ,  operatingSystem =
+selected . operatingSystem ,  enabledRecorderFeatures =
+selected . enabledRecorderFeatures ,  bytecodeSchema =
+selected . bytecodeSchema ,  supported =
+selected . supported }, profile.TraceProfile) ,  callback =
+
 function ( )
 end }, profile.TraceSession)
 
@@ -103538,8 +116449,10 @@ if what ~= "abort" or session . paused then
 return
 end
 
-local reason = abortReason ( errorCode , errorArg )
-local severity = classify ( reason )
+local normalizedCode = type ( errorCode ) == "number" and errorCode or nil
+local normalizedArg = ( type ( errorArg ) == "number" or type ( errorArg ) == "string" ) and errorArg or nil
+local normalized , reason = traceRegistry . runtime ( normalizedCode , normalizedArg )
+local severity = classify ( reason , normalized . class )
 if severity == "info" and not session . includeBenign then
 return
 end
@@ -103561,6 +116474,9 @@ key
 ] = setmetatable({ severity =
 severity ,  count =
 1 ,  reason =
+reason ,  reasonId =
+normalized . id ,  reasonClass =
+normalized . class ,  rawReason =
 reason ,  location =
 location ,  zonePath =
 path }, profile.AbortSite)
@@ -103637,7 +116553,10 @@ local report = setmetatable({ durationSec =
 ( os . time ( ) ) - self . startedAt ,  totalAborts =
 self . totalAborts ,  blacklisted =
 self . blacklisted ,  sites =
-sites }, profile.TraceReport)
+sites ,  traceProfile =
+self . traceProfile ,  reasonCatalogId =
+traceRegistry . CATALOG_ID ,  reasonCatalogVersion =
+traceRegistry . CATALOG_VERSION }, profile.TraceReport)
 
 if filename then
 writeFile ( filename , tostring ( report ) )
@@ -103865,6 +116784,485 @@ return file
 end
 
 return resources
+
+end
+package.preload["nupp.soa"] = function(...)
+_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();const __nuppFfi = require("ffi"); const __nuppT4={}; const __nuppT5,__nuppT6,__nuppT7,__nuppT8,__nuppT9,__nuppT10,__nuppT11,__nuppT12=pcall,xpcall,error,unpack,select,setmetatable,tostring,ipairs; const function __nuppT1(...) return {n=__nuppT9("#",...),...} end; const function __nuppT2(value) return value end; const function __nuppT3(primary,errors,start) const secondary={} for i=start,#errors do secondary[#secondary+1]=errors[i] end return __nuppT10({primary=primary,suppressed=secondary},{__tostring=function(v) local text=__nuppT11(v.primary) for _,reason in __nuppT12(v.suppressed) do text=text.."\ncleanup: "..__nuppT11(reason) end return text end}) end; local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;local __nuppCleanup1;__nuppCleanup1=function(value) local cleanup=__nuppCleanups["nupp.soa#free_nosuspend"];if cleanup==nil then return _G.error("Nupp cleanup provider is not loaded: nupp.soa#free_nosuspend") end;__nuppCleanup1=cleanup;return cleanup(value) end;
+
+
+
+
+
+
+
+
+local soa = { }
+local ffi = require ( "ffi" )
+local span = require ( "nupp.span" )
+
+pcall(__nuppFfi.cdef, "void * malloc(uint64_t);") const malloc = __nuppFfi.C.malloc
+pcall(__nuppFfi.cdef, "void free(void *);") const free = __nuppFfi.C.free
+local free_nosuspend = free
+
+local MAX_EXACT_INTEGER = 9007199254740991
+
+
+
+soa.FieldLayout = {} soa.FieldLayout.__index = soa.FieldLayout
+
+
+
+
+
+
+
+
+
+
+
+soa.SegmentLayout = {} soa.SegmentLayout.__index = soa.SegmentLayout
+
+
+
+
+
+
+
+soa.InstanceLayout = {} soa.InstanceLayout.__index = soa.InstanceLayout
+
+
+
+
+
+
+
+soa.Layout = {} soa.Layout.__index = soa.Layout
+
+
+
+
+
+
+
+function soa.Layout:forCount(count)
+if count < 0 then
+error ( "SoA row count cannot be negative" , 2 )
+end
+
+local segments = { }
+local cursor = 0
+for ordinal , field in ipairs ( self . fields ) do
+if count > 0 and count > math.floor(( MAX_EXACT_INTEGER ) / ( field . elementSize )) then
+error ( "SoA field byte size is too large" , 2 )
+end
+local byteCount = ( field . elementSize * count )
+local remainder = cursor % field . alignment
+if remainder ~= 0 then
+cursor = ( cursor + field . alignment - remainder )
+end
+if cursor > MAX_EXACT_INTEGER - byteCount then
+error ( "SoA slab byte size is too large" , 2 )
+end
+segments [ ordinal ] = setmetatable({ field =  field ,  offset =  cursor ,  byteCount =  byteCount }, soa.SegmentLayout)
+cursor = ( cursor + byteCount )
+end
+
+return setmetatable({ count =  count ,  byteSize =  cursor ,  segments =  segments }, soa.InstanceLayout)
+end
+
+
+local layoutCache = setmetatable ( { } , { __mode = "k" } )
+
+
+
+
+function soa . _layout ( raw )
+local prior = layoutCache [ raw ]
+if prior then
+return prior
+end
+
+local fields = { }
+local fingerprint = { "soa1" , raw . name }
+local alignment = 1
+for ordinal , source in ipairs ( raw . fields ) do
+local fieldAlignment = source . alignment
+if fieldAlignment > alignment then
+alignment = fieldAlignment
+end
+local field = setmetatable({ name =
+source . name ,  identity =
+( raw . name ) .. "." .. ( source . name ) ,  ctype =
+source . ctype ,  ordinal =
+ordinal ,  elementSize =
+source . size ,  alignment =
+fieldAlignment ,  pointerType =
+source . pointerType }, soa.FieldLayout)
+
+fields [ ordinal ] = field
+fingerprint [
+# fingerprint + 1
+] = ( "%s:%s@%d/%d" ) : format ( field . identity , field . ctype , field . elementSize , field . alignment )
+end
+
+local layout = setmetatable({ name =
+raw . name ,  fingerprint =
+table . concat ( fingerprint , "|" ) ,  alignment =
+alignment ,  fields =
+fields }, soa.Layout)
+
+layoutCache [ raw ] = layout
+
+return layout
+end
+
+
+
+
+
+
+
+
+
+soa.WriteToken = {}
+
+
+
+
+function soa . destroyArray ( self )
+self : close ( )
+end ;__nuppCleanups["nupp.soa#soa.destroyArray"]=soa.destroyArray
+
+
+function soa . destroyWriteSpan ( self )
+self : commit ( )
+end ;__nuppCleanups["nupp.soa#soa.destroyWriteSpan"]=soa.destroyWriteSpan
+
+
+
+soa.Span = {}
+
+
+
+
+
+
+const SpanImpl = {} SpanImpl.__index = SpanImpl
+
+
+
+
+
+
+
+function SpanImpl:checkedIndex(index)
+if index < 1 or index > self . count then
+error ( "SoA row index out of bounds" , 2 )
+end
+return self . offset + index - 1
+end
+
+function SpanImpl:get(index)
+local physical = self : checkedIndex ( index )
+local value = ffi . new ( self . element )
+for ordinal , field in ipairs ( self . layout . fields ) do
+( value ) [ field . name ] = ( self . columns [ ordinal ] ) [ physical ]
+end
+
+return value
+end
+
+function SpanImpl:slice(first, last)
+local finish = last or self . count
+if first < 1 or finish < first - 1 or finish > self . count then
+error ( "SoA slice out of bounds" , 2 )
+end
+
+return setmetatable({ anchor =
+self ,  element =
+self . element ,  layout =
+self . layout ,  columns =
+self . columns ,  offset =
+self . offset + first - 1 ,  count =
+finish - first + 1 }, SpanImpl)
+
+end
+
+function SpanImpl:field(name)
+error ( "SoA field projection requires compiler lowering: " .. tostring ( name ) , 2 )
+end
+
+function SpanImpl:fieldBySlot(ordinal)
+local pointer = ( self . columns [ ordinal ] ) + self . offset
+do
+local rooted = pointer
+return span . fromCarray ( rooted , self . count )
+end
+end
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const WriteSpanImpl = {} WriteSpanImpl.__index = WriteSpanImpl
+
+
+
+
+
+
+
+function WriteSpanImpl:checkedIndex(index)
+if index < 1 or index > self . count then
+error ( "SoA row index out of bounds" , 2 )
+end
+return self . offset + index - 1
+end
+
+function WriteSpanImpl:get(index)
+local physical = self : checkedIndex ( index )
+local value = ffi . new ( self . element )
+for ordinal , field in ipairs ( self . layout . fields ) do
+( value ) [ field . name ] = ( self . columns [ ordinal ] ) [ physical ]
+end
+
+return value
+end
+
+function WriteSpanImpl:set(index, value)
+local physical = self : checkedIndex ( index )
+for ordinal , field in ipairs ( self . layout . fields ) do
+( self . columns [ ordinal ] ) [ physical ] = ( value ) [ field . name ]
+end
+end
+
+function WriteSpanImpl:field(name)
+error ( "SoA field projection requires compiler lowering: " .. tostring ( name ) , 2 )
+end
+
+function WriteSpanImpl:fieldBySlot(ordinal)
+local pointer = ( self . columns [ ordinal ] ) + self . offset
+do
+local rooted = pointer
+return span . writeCarray ( rooted , self . count )
+end
+end
+
+function WriteSpanImpl:shared()
+return setmetatable({ anchor =
+self ,  element =
+self . element ,  layout =
+self . layout ,  columns =
+self . columns ,  offset =
+self . offset ,  count =
+self . count }, SpanImpl)
+
+end
+
+
+
+
+function WriteSpanImpl:copyFrom(targetFirst, source, sourceFirst, count)
+
+
+
+
+
+
+if count < 0
+or targetFirst < 1
+or sourceFirst < 1
+or targetFirst
+- 1 > self . count
+- count
+or sourceFirst
+- 1 > source . count
+- count
+then
+error ( "SoA copy range is out of bounds" , 2 )
+end
+if count == 0 then
+return
+end
+local other = source
+for ordinal , field in ipairs ( self . layout . fields ) do
+local destination = ( self . columns [ ordinal ] ) + self . offset + targetFirst - 1
+local input = ( other . columns [ ordinal ] ) + other . offset + sourceFirst - 1
+ffi . copy ( destination , input , count * field . elementSize )
+end
+end
+
+function WriteSpanImpl:slice(first, last)
+
+
+
+
+local finish = last or self . count
+if first < 1 or finish < first - 1 or finish > self . count then
+error ( "SoA slice out of bounds" , 2 )
+end
+
+return setmetatable({ anchor =
+self ,  element =
+self . element ,  layout =
+self . layout ,  columns =
+self . columns ,  offset =
+self . offset + first - 1 ,  count =
+finish - first + 1 }, WriteSpanImpl)
+
+end
+
+
+
+
+
+function WriteSpanImpl . commit ( self )
+do
+local _raw = self
+end
+end
+
+function WriteSpanImpl . drop ( self )
+self : commit ( )
+end
+
+
+
+soa.Array = {} soa.Array.__index = soa.Array
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function soa . Array . read ( self )
+return setmetatable({ anchor =
+self ,  element =
+self . element ,  layout =
+self . layout ,  columns =
+self . columns ,  offset =
+0 ,  count =
+self . count }, SpanImpl)
+
+end
+
+function soa . Array . write (
+self
+)
+return setmetatable({ anchor =
+self ,  element =
+self . element ,  layout =
+self . layout ,  columns =
+self . columns ,  offset =
+0 ,  count =
+self . count }, WriteSpanImpl)
+
+end
+
+local function finishArray ( self )
+do
+local raw = self
+do local __nuppT13=0; local  __nuppT19 ; local __nuppT20=false ; const __nuppT14,__nuppT15,__nuppT16=__nuppT6(function() do const __nuppT21= raw . raw ; __nuppT19= __nuppT21 ; __nuppT13=1;  __nuppT20=true;  local pointer=__nuppT19;
+do (function(__nuppT22,...)  __nuppT20=false;  return __nuppT22(...)  end)( free_nosuspend , pointer ) end end; return "normal" end,__nuppT2); const __nuppT17={}; local __nuppT18=0; if __nuppT13>=1 and __nuppT20 then  const __nuppT23,__nuppT24=__nuppT5(__nuppCleanup1,__nuppT19);  if not __nuppT23 then __nuppT18=__nuppT18+1; __nuppT17[__nuppT18]=__nuppT24 end; end; if not __nuppT14 then if __nuppT18>0 then __nuppT7(__nuppT3(__nuppT15,__nuppT17,1),0) else __nuppT7(__nuppT15,0) end end; if __nuppT18>0 then if __nuppT18>1 then __nuppT7(__nuppT3(__nuppT17[1],__nuppT17,2),0) else __nuppT7(__nuppT17[1],0) end end; if __nuppT15=="return" then  return __nuppT8(__nuppT16,1,__nuppT16.n)  end; end
+end
+end
+
+local finishArrayNosuspend = finishArray
+
+function soa . Array . close ( self )
+finishArrayNosuspend ( self )
+end
+
+function soa . Array . drop ( self )
+self : close ( )
+end
+
+
+
+function soa . _allocate ( element , count , rawLayout ) __nuppCleanups["nupp.soa#soa.destroyArray"]=soa.destroyArray;
+local layout = soa . _layout ( rawLayout )
+local instance = layout : forCount ( count )
+local bytes = instance . byteSize
+local alignment = layout . alignment
+local padding = alignment - 1
+if bytes > MAX_EXACT_INTEGER - padding then
+error ( "SoA aligned slab byte size is too large" , 2 )
+end
+local allocationBytes = bytes + padding
+if allocationBytes == 0 then
+allocationBytes = 1
+end
+local raw = malloc ( allocationBytes )
+if raw == nil then
+error ( "SoA allocation failed" , 2 )
+end
+
+local columns = { }
+do
+local rawAddress = tonumber ( __nuppFfi.cast("uint64_t" , raw ) )
+local adjustment = ( alignment - ( rawAddress % alignment ) ) % alignment
+local allocation = __nuppFfi.cast("uint8_t *" , raw )
+local base = allocation + adjustment
+for ordinal , segment in ipairs ( instance . segments ) do
+columns [ ordinal ] = ffi . cast ( segment . field . pointerType , base + segment . offset )
+end
+return setmetatable({ raw =
+raw ,  element =
+element ,  layout =
+layout ,  columns =
+columns ,  count =
+count ,  fingerprint =
+layout . fingerprint }, soa.Array)
+
+end
+end
+
+
+
+
+
+function soa . allocate ( element , count ) __nuppCleanups["nupp.soa#soa.destroyArray"]=soa.destroyArray;
+error ( "soa.allocate requires compiler lowering" , 2 )
+end
+
+
+
+
+function soa . layoutof ( element )
+error ( "soa.layoutof requires compiler lowering" , 2 )
+end
+
+return soa
 
 end
 package.preload["nupp.span"] = function(...)
@@ -104343,7 +117741,7 @@ return span
 
 end
 package.preload["nupp.suspension"] = function(...)
-_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo value : drop ( ) end\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\nlocal function __nuppDestroyReader ( value )\ndo value : drop ( ) end\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\nlocal function __nuppDestroyWriter ( value )\ndo value : drop ( ) end\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\nlocal function __nuppDestroyBuffer ( value )\ndo value : drop ( ) end\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\nlocal function __nuppDestroyFile ( value )\ndo value : drop ( ) end\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\nlocal function __nuppDestroyTemporaryPath ( value )\ndo value : drop ( ) end\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\nlocal function __nuppDestroyScalarReader ( value )\ndo value : drop ( ) end\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\nlocal function __nuppDestroyScalarWriter ( value )\ndo value : drop ( ) end\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();const __nuppT4={}; const __nuppT5,__nuppT6,__nuppT7,__nuppT8,__nuppT9,__nuppT10,__nuppT11,__nuppT12=pcall,xpcall,error,unpack,select,setmetatable,tostring,ipairs; const function __nuppT1(...) return {n=__nuppT9("#",...),...} end; const function __nuppT2(value) return value end; const function __nuppT3(primary,errors,start) const secondary={} for i=start,#errors do secondary[#secondary+1]=errors[i] end return __nuppT10({primary=primary,suppressed=secondary},{__tostring=function(v) local text=__nuppT11(v.primary) for _,reason in __nuppT12(v.suppressed) do text=text.."\ncleanup: "..__nuppT11(reason) end return text end}) end; local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;local __nuppCleanup1;__nuppCleanup1=function(value) local cleanup=__nuppCleanups["nupp.suspension#suspension.destroyInstalled"];if cleanup==nil then return _G.error("Nupp cleanup provider is not loaded: nupp.suspension#suspension.destroyInstalled") end;__nuppCleanup1=cleanup;return cleanup(value) end;
+_G.assert(_G.loadstring("local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,\"data\")or{};rawset(__nupp,\"data\",__nuppData);local __nuppIO=rawget(__nupp,\"io\")or{};rawset(__nupp,\"io\",__nuppIO);local __nuppMath=rawget(__nupp,\"math\")or{};rawset(__nupp,\"math\",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;\n\n\n\n\nlocal function __nuppDestroyByteView ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView\n\nlocal function __nuppDestroyReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader\n\nlocal function __nuppDestroyWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter\n\nlocal function __nuppDestroyBuffer ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer\n\nlocal function __nuppDestroyFile ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile\n\nlocal function __nuppDestroyTemporaryPath ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath\n\nlocal function __nuppDestroyScalarReader ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader\n\nlocal function __nuppDestroyScalarWriter ( value )\ndo\nvalue : drop ( )\nend\nend ;__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter\n\n\n\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyByteView\"]=__nuppDestroyByteView;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyReader\"]=__nuppDestroyReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyWriter\"]=__nuppDestroyWriter;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyBuffer\"]=__nuppDestroyBuffer;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyFile\"]=__nuppDestroyFile;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyTemporaryPath\"]=__nuppDestroyTemporaryPath;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarReader\"]=__nuppDestroyScalarReader;\n__nuppCleanups[\"nupp:prelude.d.nupp#__nuppDestroyScalarWriter\"]=__nuppDestroyScalarWriter;\n","@nupp-prelude"))();const __nuppT4={}; const __nuppT5,__nuppT6,__nuppT7,__nuppT8,__nuppT9,__nuppT10,__nuppT11,__nuppT12=pcall,xpcall,error,unpack,select,setmetatable,tostring,ipairs; const function __nuppT1(...) return {n=__nuppT9("#",...),...} end; const function __nuppT2(value) return value end; const function __nuppT3(primary,errors,start) const secondary={} for i=start,#errors do secondary[#secondary+1]=errors[i] end return __nuppT10({primary=primary,suppressed=secondary},{__tostring=function(v) local text=__nuppT11(v.primary) for _,reason in __nuppT12(v.suppressed) do text=text.."\ncleanup: "..__nuppT11(reason) end return text end}) end; local __nupp=_G.nupp or {};_G.nupp=__nupp local __nuppData=rawget(__nupp,"data")or{};rawset(__nupp,"data",__nuppData);local __nuppIO=rawget(__nupp,"io")or{};rawset(__nupp,"io",__nuppIO);local __nuppMath=rawget(__nupp,"math")or{};rawset(__nupp,"math",__nuppMath);local __nuppCleanups=_G.__nuppCleanupRegistry;if __nuppCleanups==nil then __nuppCleanups={};_G.__nuppCleanupRegistry=__nuppCleanups end;local __nuppCleanup1;__nuppCleanup1=function(value) local cleanup=__nuppCleanups["nupp.suspension#suspension.destroyInstalled"];if cleanup==nil then return _G.error("Nupp cleanup provider is not loaded: nupp.suspension#suspension.destroyInstalled") end;__nuppCleanup1=cleanup;return cleanup(value) end;
 
 
 
@@ -107291,6 +120689,35 @@ record nupp.derive
     --- ```
     JSON: Provider
 
+    --- Publishes a structural description of the declaration and generates nothing.
+    ---
+    --- What a format needs in order to read a type is a description of it, and until this
+    --- existed the only way to obtain one was to derive a codec and read the description
+    --- it left behind -- which made every format depend on JSON, spend three of the
+    --- record's six generated members on functions it never called, and inherit JSON's
+    --- opinion about what a type may hold. This describes the declaration in terms no
+    --- format owns: map keys survive, so do the integer widths JSON cannot write, and
+    --- every annotation is carried through in the order it was written, including
+    --- annotations belonging to libraries this one has never heard of.
+    ---
+    --- The description is `data.schema` on the type's derive entry. A format reads it,
+    --- applies its own policy, and refuses what it cannot represent.
+    ---
+    --- ```nupp
+    --- @annotation(targets = {"field"})
+    --- local record wire
+    ---     tag: integer
+    --- end
+    ---
+    --- @derive(nupp.derive.Schema)
+    --- local record Point
+    ---     @wire(tag = 1)
+    ---     x: integer
+    ---     y: integer
+    --- end
+    --- ```
+    Schema: Provider
+
     --- Semantic configuration visible to providers as `Info` annotations.
     ---
     --- Each of these is the checked shape of one field annotation. A provider reads
@@ -107986,6 +121413,24 @@ record nupp.reflect
         readonly [string]: any
     end
 
+    --- One top-level stored struct field available as a SoA column.
+    record SoAField
+        readonly name: string
+        readonly identity: string
+        readonly ordinal: integer
+        readonly type: integer?
+        readonly ctype: string?
+        readonly eligible: boolean
+    end
+
+    --- Target-independent semantic inputs to SoA storage derivation.
+    record SoAInfo
+        readonly schema: integer
+        readonly eligible: boolean
+        readonly reason: string?
+        readonly fields: {SoAField}
+    end
+
     --- An immutable compile-time description of one resolved semantic type.
     record Info
         readonly schema: integer
@@ -107996,6 +121441,7 @@ record nupp.reflect
         readonly qualifiedName: string
         readonly fields: {Field}
         readonly annotations: {Annotation}
+        readonly soa: SoAInfo
         readonly fingerprint: string
     end
 
@@ -108030,6 +121476,15 @@ end
 --- Values with deterministic compiler-generated debug formatting.
 interface nupp.Debug
     debug: function(self): string
+end
+
+--- Types that publish a structural description any format can read.
+---
+--- It requires nothing, because a description is not a capability: `nupp.derive.Schema`
+--- generates no members and the answer it produces is data. What the interface is for is
+--- the question `nupp.derive.claims` answers -- whether a field's type is itself
+--- described, and so whether a description may refer to it rather than inline it.
+interface nupp.Described
 end
 
 --- JSON, UTF-8, UUIDs, hashes and checksums.
@@ -110788,6 +124243,9 @@ local interface LayoutField
     --- Bytes the field itself occupies.
     size: integer
 
+    --- Required byte alignment of the field's C type.
+    alignment: integer
+
     --- Bytes of alignment padding after it.
     padding: integer
 end
@@ -110804,6 +124262,9 @@ local interface Layout
 
     --- Bytes one instance occupies, padding included.
     size: integer
+
+    --- Required byte alignment of the complete struct.
+    alignment: integer
 
     --- A canonical description of the fields and the size, for detecting drift between
     --- the layout that wrote data and the layout reading it.
@@ -111569,6 +125030,225 @@ end
 
 return native
 ]],
+["/nupp/_trace.nupp"] = [=[
+--[[
+Stable identities shared by static trace checking and the opt-in runtime collector.
+
+The recorder's strings are presentation, not API.  A trace event is first interpreted
+under the exact VM profile that emitted it, then mapped to one of the identities here.
+Static checks use those same records, which is what keeps a bytecode finding, an @jit
+contract error and an observed abort from acquiring three explanations.
+]]
+
+local vmdef = require("jit.vmdef")
+
+local trace = {}
+
+type trace.Reason = {
+    id: string,
+    class: 'blocker' | 'risk' | 'stop',
+    opcodes: {[string]: boolean}?,
+    source: {[string]: boolean}?,
+    runtime: {string}?,
+    explanation: string?,
+    repair: string?,
+    lint: string?,
+    contractSeverity: string?
+}
+
+type trace.Profile = {
+    id: string,
+    luajitRevision: string,
+    luajitVersion: integer,
+    architecture: string,
+    operatingSystem: string,
+    enabledRecorderFeatures: {string},
+    bytecodeSchema: string,
+    supported: boolean
+}
+
+trace.CATALOG_VERSION = 1
+trace.CATALOG_ID = "nupp-trace-reasons-v1"
+trace.PINNED_LUAJIT_REVISION = "1edc3e52b67eaf6ce5f809be8e17d6862594b8bc"
+trace.PINNED_LUAJIT_VERSION = 1785763465
+
+local records: {
+    trace.Reason
+} = {
+    {
+        id = "jit/loop-function-construction",
+        class = "blocker",
+        opcodes = {FNEW = true},
+        source = {["jit-loop-closure"] = true, ["loop-invariant-closure"] = true},
+        explanation = "LuaJIT has no recorder for constructing a function",
+        repair = "declare one function outside the loop and pass what varies to it",
+        lint = "NUPP2515",
+        contractSeverity = "error",
+    },
+    {
+        id = "jit/loop-upvalue-close",
+        class = "blocker",
+        opcodes = {UCLO = true},
+        explanation = "LuaJIT has no recorder for closing an upvalue",
+        repair = "move the captured lifetime outside the repeated region",
+        contractSeverity = "error",
+    },
+    {
+        id = "jit/ffi-vararg-policy",
+        class = "risk",
+        source = {["jit-boundary"] = true},
+        explanation = "this variadic FFI form depends on argument types and the target ABI",
+        repair = "move the call behind an explicit jit.off boundary when it is not a hot operation",
+        lint = "NUPP2514",
+        contractSeverity = "error",
+    },
+    {
+        id = "jit/ffi-callback",
+        class = "risk",
+        source = {["jit-callback"] = true},
+        explanation = "a C call that re-enters Lua through this callback cannot remain on a trace",
+        repair = "disable the callback and its calling boundary with jit.off",
+        lint = "NUPP2502",
+        contractSeverity = "error",
+    },
+    {
+        id = "jit/disabled-callee",
+        class = "blocker",
+        explanation = "the resolved callee is explicitly disabled with jit.off",
+        repair = "remove @jit from the caller or keep the disabled call outside its checked hot path",
+        contractSeverity = "error",
+    },
+    {
+        id = "jit/dynamic-call",
+        class = "risk",
+        explanation = "the call target is dynamic, so its bytecode recordability is unknown",
+    },
+    {id = "jit/expected-loop-leave", class = "stop", runtime = {"leaving loop in root trace"}},
+    {id = "jit/expected-inner-loop", class = "stop", runtime = {"inner loop in root trace"}},
+    {id = "jit/expected-down-recursion", class = "stop", runtime = {"down-recursion, restarting"}},
+    {id = "jit/expected-up-recursion", class = "stop", runtime = {"up-recursion"}},
+    {id = "jit/retry-recording", class = "stop", runtime = {"retry recording"}},
+    {id = "jit/runtime-blacklisted", class = "risk", runtime = {"blacklisted"}},
+    {id = "jit/runtime-trace-too-short", class = "stop", runtime = {"trace too short"}},
+    {id = "jit/runtime-trace-too-long", class = "risk", runtime = {"trace too long"}},
+    {id = "jit/runtime-trace-too-deep", class = "risk", runtime = {"trace too deep"}},
+    {id = "jit/runtime-too-many-snapshots", class = "risk", runtime = {"too many snapshots"}},
+    {id = "jit/runtime-loop-unroll-limit", class = "risk", runtime = {"loop unroll limit reached"}},
+    {id = "jit/runtime-call-unroll-limit", class = "risk", runtime = {"call unroll limit reached"}},
+    {id = "jit/runtime-disabled-callee", class = "blocker", runtime = {"JIT compilation disabled for function"}},
+    {id = "jit/runtime-ffi-call", class = "risk", runtime = {"NYI: unsupported C function type"}},
+    {id = "jit/runtime-ffi-conversion", class = "risk", runtime = {"NYI: unsupported C type conversion"}},
+    {id = "jit/runtime-type-instability", class = "risk", runtime = {"persistent type instability"}},
+    {
+        id = "jit/runtime-machine-code-limit",
+        class = "risk",
+        runtime = {"machine code too long", "hit mcode limit (retrying)", "failed to allocate mcode memory",}
+    },
+    {id = "jit/runtime-recorder-error", class = "risk", runtime = {"error thrown or hook called during recording"}},
+    {id = "jit/runtime-unknown", class = "risk"},
+}
+
+local byId, byOpcode, bySource, byRuntime = {}, {}, {}, {}
+for _, record in ipairs(records) do
+    byId[record.id] = record
+    for opcode in pairs(record.opcodes or {}) do
+        byOpcode[opcode] = record
+    end
+    for source in pairs(record.source or {}) do
+        bySource[source] = record
+    end
+    for _, format in ipairs(record.runtime or {}) do
+        byRuntime[format] = record
+    end
+end
+
+local function smallDigest(value: string): string
+    local digest = 2166136261
+    for index = 1, #value do
+        digest = bit.tobit(bit.bxor(digest, value:byte(index)) * 16777619)
+    end
+
+    return ("%08x"):format(bit.band(digest, 0xffffffff))
+end
+
+function trace.profile(): trace.Profile
+    local status = {jit.status()}
+    local flags = {}
+    for index = 2, #status do
+        flags[#flags + 1] = tostring(status[index])
+    end
+    table.sort(flags)
+    -- `jit.version_num` is the compatibility number (20199 for every current 2.1
+    -- snapshot). The pinned snapshot identity is the timestamp suffix exposed in the
+    -- full version string.
+    local version = math.floor(tonumber(jit.version:match("LuaJIT 2%.1%.(%d+)")) or jit.version_num) as integer
+    local revision = version == trace.PINNED_LUAJIT_VERSION and trace.PINNED_LUAJIT_REVISION or "external:" .. tostring(
+        version
+    )
+    local bytecodeSchema = smallDigest(vmdef.bcnames)
+    local id = table.concat({revision, jit.arch, jit.os, table.concat(flags, ","), bytecodeSchema}, "|")
+
+    return {
+        id = id,
+        luajitRevision = revision,
+        luajitVersion = version,
+        architecture = jit.arch,
+        operatingSystem = jit.os,
+        enabledRecorderFeatures = flags,
+        bytecodeSchema = bytecodeSchema,
+        supported = revision == trace.PINNED_LUAJIT_REVISION,
+    }
+end
+
+function trace.reason(id: string): trace.Reason?
+    return byId[id]
+end
+
+function trace.forOpcode(opcode: string): trace.Reason?
+    return byOpcode[opcode]
+end
+
+function trace.forSource(source: string): trace.Reason?
+    return bySource[source]
+end
+
+function trace.opcodeName(opcode: integer): string
+    local start = opcode * 6 + 1
+    return (vmdef.bcnames:sub(start, start + 5):gsub("%s+$", ""))
+end
+
+function trace.runtime(errorCode: integer?, errorArg: number | string | nil): trace.Reason, string
+    if not errorCode then
+        return byId["jit/runtime-unknown"], "abort"
+    end
+    local format = vmdef.traceerr[errorCode]
+    if not format then
+        return byId["jit/runtime-unknown"], "error " .. tostring(errorCode)
+    end
+    if format:find("NYI: bytecode", 1, true) and type(errorArg) == "number" then
+        local opcode = trace.opcodeName(errorArg as integer)
+        return byOpcode[opcode] or byId["jit/runtime-unknown"], "NYI: bytecode " .. opcode
+    end
+    local record = byRuntime[format] or byId["jit/runtime-unknown"]
+    if errorArg == nil then
+        return record, format
+    end
+    local ok, detail = pcall(string.format, format, errorArg)
+
+    return record, ok and detail as string or format
+end
+
+function trace.records(): {trace.Reason}
+    local copy = {}
+    for index, record in ipairs(records) do
+        copy[index] = record
+    end
+
+    return copy
+end
+
+return trace
+]=],
 ["/nupp/derive.nupp"] = [[
 -- The standard derives are ordinary comptime providers.  Their runtime work is
 -- deliberately kept in this module too, so a generated member is just an
@@ -111685,6 +125365,169 @@ local comptime function debugSpec(T: type, contract: type): any
     return nil
 end
 
+--- Everything written on one declaration or field, in the order it was written.
+---
+--- A format reads the annotations addressed to it and ignores the rest, so a field may
+--- carry `@json(name = "_d")` and an annotation belonging to a library neither JSON nor
+--- this module has heard of, and both survive the trip. Repeats are kept: the same
+--- annotation may be applied twice, and a map keyed by name would silently drop one.
+local comptime function annotationsOf(items): any
+    local out = {}
+    for index, item in ipairs(items or {}) do
+        local arguments = {}
+        for order, argument in ipairs(item.arguments or {}) do
+            arguments[argument.name or order] = argument.value
+        end
+        out[index] = {name = item.name, arguments = arguments}
+    end
+
+    return out
+end
+
+--- What a type is, said once, in terms no format owns.
+---
+--- `jsonSpec` below answers the narrower question of what JSON can carry, and refuses
+--- what it cannot. This one refuses only what no format could describe, so it keeps the
+--- key type of a map and the widths JSON has no way to write. A format reading this is
+--- expected to decline what it cannot represent -- that judgement is the format's, and
+--- putting it here is what made every reader of a description a reader of JSON's opinion
+--- of it.
+local comptime function typeSpec(T: type, contract: type): any
+    local inner = optional(T)
+    if inner ~= nil then
+        local value = typeSpec(inner, contract)
+        return value and {kind = "optional", value = value} or nil
+    end
+    local value = detail(T)
+    if value.kind == "literal" then
+        return {kind = "literal", value = value.value}
+    end
+    if value.kind == "primitive" then
+        if value.name == "nil"
+            or value.name == "boolean"
+            or value.name == "string"
+            or value.name == "number"
+            or value.name == "float"
+        then
+            return {kind = value.name}
+        end
+        if value.name == "integer"
+            or value.name == "int8"
+            or value.name == "int16"
+            or value.name == "int32"
+            or value.name == "int64"
+            or value.name == "uint8"
+            or value.name == "uint16"
+            or value.name == "uint32"
+            or value.name == "uint64"
+        then
+            return {kind = "integer", width = value.name}
+        end
+    elseif value.kind == "array" then
+        local item = typeSpec(value.element, contract)
+        return item and {kind = "array", value = item} or nil
+    elseif value.kind == "map" then
+        -- The key travels. JSON drops everything but a string key and so wrote none of
+        -- them down, which left a reader unable to tell a map it could carry from one it
+        -- could not without walking the declared type a second time.
+        local key = typeSpec(value.readKey, contract)
+        local item = key and typeSpec(value.readValue, contract) or nil
+        return item and {kind = "map", key = key, value = item} or nil
+    elseif value.kind == "tuple" then
+        local items = {}
+        for index, member in ipairs(value.members or {}) do
+            local item = typeSpec(member, contract)
+            if not item then
+                return nil
+            end
+            items[index] = item
+        end
+        return {kind = "tuple", items = items}
+    elseif value.kind == "shape" then
+        local fields = {}
+        for index, field in ipairs(value.fields or {}) do
+            local fieldType = field.read
+            if fieldType == nil then
+                fieldType = field.write
+            end
+            local item = typeSpec(fieldType, contract)
+            if not item then
+                return nil
+            end
+            fields[index] = {name = field.name, type = item}
+        end
+        return {kind = "shape", fields = fields}
+    elseif value.kind == "union" then
+        local members = value.members or {}
+        local names, literals = {}, #members > 0
+        for index, member in ipairs(members) do
+            local memberDetail = detail(member)
+            if memberDetail.kind ~= "literal" or type(memberDetail.value) ~= "string" then
+                literals = false
+                break
+            end
+            names[index] = memberDetail.value
+        end
+        if literals then return {kind = "enum", values = names} end
+        if #members > 0 then
+            local first = detail(members[1])
+            local firstNominal = first.nominal
+            if first.kind == "reference" and firstNominal ~= nil and firstNominal.kind == "record" then
+                for _, candidate in ipairs(firstNominal.fields or {}) do
+                    local choices, seen = {}, {}
+                    local valid = true
+                    for _, member in ipairs(members) do
+                        local memberDetail = detail(member)
+                        local nominal = memberDetail.nominal
+                        local tagged = nil
+                        if memberDetail.kind == "reference"
+                            and nominal ~= nil
+                            and nominal.kind == "record"
+                            and nominal.deriveKey ~= nil
+                            and nupp.derive.claims(member, contract)
+                        then
+                            for _, field in ipairs(nominal.fields or {}) do
+                                if field.name == candidate.name then
+                                    tagged = field
+                                end
+                            end
+                        end
+                        if tagged == nil then
+                            valid = false
+                            break
+                        end
+                        local tagType = tagged.read
+                        if tagType == nil then
+                            tagType = tagged.write
+                        end
+                        local tag = detail(tagType)
+                        if tag.kind ~= "literal" or seen[tag.value] then
+                            valid = false
+                            break
+                        end
+                        seen[tag.value] = true
+                        choices[tag.value] = {kind = "record", typeKey = nominal.deriveKey}
+                    end
+                    -- No encoded name for the tag: what a union's discriminant is called in a
+                    -- document is the format's to decide, and it reads the field's own
+                    -- annotations to decide it.
+                    if valid then
+                        return {kind = "union", tagField = candidate.name, choices = choices}
+                    end
+                end
+            end
+        end
+        return nil
+    elseif value.kind == "reference" and value.nominal and value.nominal.deriveKey and nupp.derive.claims(
+        T,
+        contract
+    ) then
+        return {kind = "record", typeKey = value.nominal.deriveKey}
+    end
+
+    return nil
+end
+
 local comptime function jsonSpec(T: type, contract: type): any
     local inner = optional(T)
     if inner ~= nil then
@@ -111712,7 +125555,11 @@ local comptime function jsonSpec(T: type, contract: type): any
             or value.name == "uint16"
             or value.name == "uint32"
         then
-            return {kind = "integer"}
+            -- The declared width travels with the kind. JSON writes every one of these the
+            -- same way, so the codec here ignores it, but the schema is what a format reads
+            -- to know what it may hold: without the width a reader cannot tell an int8 from
+            -- an integer, and a document saying 300 for an int8 field is accepted.
+            return {kind = "integer", width = value.name}
         end
     elseif value.kind == "array" then
         local item = jsonSpec(value.element, contract)
@@ -111747,6 +125594,21 @@ local comptime function jsonSpec(T: type, contract: type): any
         return {kind = "shape", fields = fields, unknown = "reject"}
     elseif value.kind == "union" then
         local members = value.members or {}
+        -- A union of string literals is what the language spells as an enum, and
+        -- it erases to the plain string, so it crosses JSON as one string checked
+        -- against the closed set rather than against a single value. Without this
+        -- the only literal union that worked was `"one"?`, which reads as one
+        -- literal beside nil.
+        local names, literals = {}, #members > 0
+        for index, member in ipairs(members) do
+            local memberDetail = detail(member)
+            if memberDetail.kind ~= "literal" or type(memberDetail.value) ~= "string" then
+                literals = false
+                break
+            end
+            names[index] = memberDetail.value
+        end
+        if literals then return {kind = "enum", values = names} end
         if #members > 0 then
             local first = detail(members[1])
             local firstNominal = first.nominal
@@ -111814,15 +125676,15 @@ local comptime function jsonSpec(T: type, contract: type): any
     return nil
 end
 
-function derive.debug<T>(value: T, entry: derive.Entry): string
+function derive.debug<T is table>(value: T, entry: derive.Entry): string
     return _G.nupp.__derive.debug(value, entry.schema.data.debug)
 end
 
-function derive.toJSON<T>(value: T, entry: derive.Entry): string
+function derive.toJSON<T is table>(value: T, entry: derive.Entry): string
     return _G.nupp.__derive.toJSON(value, entry)
 end
 
-function derive.fromJSON<T>(text: string, entry: derive.Entry): (T?, string?)
+function derive.fromJSON<T is table>(text: string, entry: derive.Entry): (T?, string?)
     return _G.nupp.__derive.fromJSON(text, entry)
 end
 
@@ -111951,6 +125813,255 @@ end
 
 return derive
 ]],
+["/nupp/dynamic.nupp"] = [=[
+--[[
+Typed custody for capabilities that must cross heterogeneous or untyped storage.
+
+The store owns erased representations together with the exact cleanup witness the
+checker injects at `put`. Handles are ordinary copyable tokens; store identity, slot,
+generation, and policy are checked before a value or cleanup is touched.
+]]
+
+local dynamic = {}
+
+local STORE_REGISTRY_KEY = "__nuppDynamicStores"
+local stores: any = _G[STORE_REGISTRY_KEY]
+if not stores then
+    stores = setmetatable({}, {__mode = "k"})
+    _G[STORE_REGISTRY_KEY] = stores
+end
+
+--- A structured static or runtime dynamic-custody failure.
+record dynamic.Error
+    code: string
+    message: string
+end
+
+local record Entry
+    value: any
+    cleanup: any
+    policy: string
+    generation: integer
+end
+
+--- A copyable typed token. Its representation is private and cannot be forged by
+--- checked code.
+record dynamic.Handle<T>
+    private store: dynamic.StoreState
+    private slot: integer
+    private generation: integer
+    private policy: string
+end
+
+--- The intentionally type-erased token accepted by untyped adapters.
+record dynamic.ErasedHandle
+    private store: dynamic.StoreState
+    private slot: integer
+    private generation: integer
+    private policy: string
+end
+
+--- Runtime state owned by `dynamic.Store`.
+record dynamic.StoreState
+    private entries: {[integer]: Entry}
+    private generations: {[integer]: integer}
+    private nextSlot: integer
+    private destroyed: boolean
+
+    drop: nosuspend function(takes self: dynamic.StoreState): nil
+
+    --- Compiler-lowered implementation of `put`; callers use `put` below.
+    function _put<T>(exclusive self, takes value: T, cleanup: any, policy: string): dynamic.Handle<T>
+        assert(not self.destroyed, "dynamic store is destroyed")
+        local slot = self.nextSlot
+        self.nextSlot = slot + 1
+        local generation = self.generations[slot] or 1
+        self.entries[
+            slot
+        ] = new Entry(value = unsafe release value, cleanup = cleanup, policy = policy, generation = generation)
+
+        return new dynamic.Handle(
+            store = self,
+            slot = slot,
+            generation = generation,
+            policy = policy
+        ) as dynamic.Handle<T>
+    end
+
+    --- Enrolls one self-contained, droppable capability.
+    ---
+    --- This body is replaced at the call site so the cleanup witness and stable type
+    --- policy remain erased from direct checked values.
+    --- @raises if compiler lowering is unavailable
+    function put<T>(exclusive self, takes value: T): dynamic.Handle<T>
+        local _raw = unsafe release value
+        error("dynamic.Store.put must be lowered by the compiler", 2)
+    end
+
+    function with<T, R>(
+        exclusive self,
+        handle: dynamic.Handle<T>,
+        scoped callback: function(borrows value: T): R
+    ): (R?, dynamic.Error?)
+        local entry, problem = self:_entry(handle)
+        if not entry then
+            return nil, problem
+        end
+
+        return callback(entry.value as T), nil
+    end
+
+    function withExclusive<T, R>(
+        exclusive self,
+        handle: dynamic.Handle<T>,
+        scoped callback: function(exclusive value: T): R
+    ): (R?, dynamic.Error?)
+        local entry, problem = self:_entry(handle)
+        if not entry then
+            return nil, problem
+        end
+
+        return callback(entry.value as T), nil
+    end
+
+    function take<T>(exclusive self, handle: dynamic.Handle<T>): (T?, dynamic.Error?)
+        local entry, problem = self:_entry(handle)
+        if not entry then
+            return nil, problem
+        end
+        self.entries[handle.slot] = nil
+        self.generations[handle.slot] = entry.generation + 1
+
+        return entry.value as T, nil
+    end
+
+    function remove<T>(exclusive self, handle: dynamic.Handle<T>): dynamic.Error?
+        local entry, problem = self:_entry(handle)
+        if not entry then
+            return problem
+        end
+        self.entries[handle.slot] = nil
+        self.generations[handle.slot] = entry.generation + 1
+        entry.cleanup(entry.value)
+
+        return nil
+    end
+
+    function _entry<T>(borrows self, handle: dynamic.Handle<T>): (Entry?, dynamic.Error?)
+        if self.destroyed or handle.store ~= self then
+            return nil, new dynamic.Error(
+                code = "NUPP2614",
+                message = "dynamic handle names a destroyed or different store"
+            )
+        end
+        local entry = self.entries[handle.slot]
+        if not entry or entry.generation ~= handle.generation then
+            return nil, new dynamic.Error(code = "NUPP2614", message = "dynamic handle is stale")
+        end
+        if entry.policy ~= handle.policy then
+            return nil, new dynamic.Error(code = "NUPP2613", message = "dynamic handle has the wrong type policy")
+        end
+
+        return entry, nil
+    end
+end
+
+function dynamic.StoreState.drop(takes self)
+    if self.destroyed then
+        return
+    end
+    self.destroyed = true
+    stores[self] = nil
+    local first: any = nil
+    local suppressed = 0
+    for slot, entry in pairs(self.entries) do
+        self.entries[slot] = nil
+        self.generations[slot] = entry.generation + 1
+        local ok, reason = pcall(entry.cleanup, entry.value)
+        if not ok then
+            if first == nil then
+                first = reason
+            else
+                suppressed = suppressed + 1
+            end
+        end
+    end
+    local _raw = unsafe release self
+    if first ~= nil then
+        if suppressed > 0 then
+            error(tostring(first) .. " (suppressed " .. tostring(suppressed) .. " cleanup failure(s))", 0)
+        end
+        error(first, 0)
+    end
+end
+
+local function destroyStore(takes self: dynamic.StoreState): nil
+    self:drop()
+end
+
+type dynamic.Store = affine(dynamic.StoreState, destroyStore)
+
+function dynamic.newStore(): dynamic.Store
+    local store = new dynamic.StoreState(entries = {}, generations = {}, nextSlot = 1, destroyed = false)
+    stores[store] = true
+
+    return store
+end
+
+function dynamic.erase<T>(handle: dynamic.Handle<T>): dynamic.ErasedHandle
+    return new dynamic.ErasedHandle(
+        store = handle.store,
+        slot = handle.slot,
+        generation = handle.generation,
+        policy = handle.policy
+    )
+end
+
+--- Runtime half of checked recovery. The compiler supplies the stable policy key and
+--- lowers the public `recover` call here; this function is not a source-level escape
+--- hatch because constructing either handle remains private to this module.
+function dynamic._recover<T>(handle: dynamic.ErasedHandle, policy: string): (dynamic.Handle<T>?, dynamic.Error?)
+    if handle.policy ~= policy then
+        return nil, new dynamic.Error(code = "NUPP2613", message = "dynamic handle has the wrong type policy")
+    end
+    return (
+        new dynamic.Handle(
+            store = handle.store,
+            slot = handle.slot,
+            generation = handle.generation,
+            policy = handle.policy
+        ) as dynamic.Handle<T>
+    ), nil
+end
+
+--- Recovers a typed handle after checking its representation witness. The handle's
+--- hidden custody metadata retains and validates the complete cleanup policy; `take`
+--- restores that exact capability rather than inventing one from the witness. This
+--- body is replaced by compiler lowering; `expected` is compile-time.
+--- @raises only if this standard-library intrinsic is invoked without compiler lowering
+function dynamic.recover<T>(handle: dynamic.ErasedHandle, expected: Type<T>): (dynamic.Handle<T>?, dynamic.Error?)
+    error("dynamic.recover must be lowered by the compiler", 2)
+end
+
+-- The hot-reload runtime asks only whether a stable policy has live custody. Values,
+-- cleanup functions, slots, and handles remain private to this module.
+_G.__nuppDynamicPolicyCount = function(policy: string): integer
+    local count: integer = 0
+    for store in pairs(stores) do
+        if not store.destroyed then
+            for _, entry in pairs(store.entries) do
+                if entry.policy == policy then
+                    count = count + 1
+                end
+            end
+        end
+    end
+
+    return count
+end
+
+return dynamic
+]=],
 ["/nupp/heap.nupp"] = [=[
 --[[
 Owned, malloc-backed C arrays.
@@ -112071,10 +126182,48 @@ as reasons.
 ]]
 
 local suspension = require("nupp.suspension")
-local type NativeBackend = {newClient: function(any): (any?, string?)}
-local native = require("nupp.io.httpnative") as NativeBackend
-
 local http = {}
+
+-- The native provider is intentionally loaded through a dynamic Lua module, but its
+-- resource-bearing objects do not cross this checked module as `any`. These private
+-- structural contracts name the complete operations used by Body and Client; the
+-- affine policy remains owned by the checked wrappers below.
+local interface NativeTransfer
+    onHead: function(self: NativeTransfer, wake: function()): function()
+    onBody: function(self: NativeTransfer, wake: function()): function()
+    onUpload: function(self: NativeTransfer, wake: function()): function()
+    head: function(self: NativeTransfer): (string, integer?, string?, string?, string?, string?)
+    cancel: nosuspend function(self: NativeTransfer): nil
+    close: nosuspend function(self: NativeTransfer): nil
+    offer: function(self: NativeTransfer, value: any, final: boolean, count: integer?): string
+    takeBody: function(self: NativeTransfer): (boolean?, string?)
+    bodyRead: function(
+        self: NativeTransfer,
+        count: integer,
+        destination: nupp.io.Buffer?,
+        offset: integer
+    ): (string, any?, string?)
+    directDestination: function(self: NativeTransfer, destination: nupp.io.Writer): boolean
+    bodyWrite: function(self: NativeTransfer, destination: nupp.io.Writer, count: integer): (string, integer?, string?)
+end
+
+local interface NativeClient
+    poll: function(self: NativeClient, waitMs: integer): integer
+    onAdmission: function(self: NativeClient, wake: function()): function()
+    now: function(self: NativeClient): number
+    send: function(self: NativeClient, descriptor: any): (NativeTransfer?, string?, boolean?)
+    pending: function(self: NativeClient): integer
+    close: nosuspend function(self: NativeClient): nil
+end
+
+local interface BodyClient
+    _native: NativeClient
+    _retainSource: function(self: BodyClient, context: suspension.Context): nil
+    _releaseSource: function(self: BodyClient): nil
+end
+
+local type NativeBackend = {newClient: function(any): (NativeClient?, string?)}
+local native = require("nupp.io.httpnative") as NativeBackend
 
 type http.Version = "1.0" | "1.1" | "2"
 
@@ -112258,7 +126407,7 @@ local function copiedOptions(options: http.Options?): any
     }
 end
 
-local function appendWaiter(client: any, transfer: any, which: string, cancelNative: boolean): nil
+local function appendWaiter(client: BodyClient, transfer: NativeTransfer, which: string, cancelNative: boolean): nil
     suspension.suspend("HTTP " .. which, function(resume: function(boolean), context: suspension.Context): function()?
         local active = true
         client:_retainSource(context)
@@ -112296,7 +126445,7 @@ local function appendWaiter(client: any, transfer: any, which: string, cancelNat
     end)
 end
 
-local function waitAdmission(client: any): nil
+local function waitAdmission(client: BodyClient): nil
     suspension.suspend(
         "HTTP request admission",
         function(resume: function(boolean), context: suspension.Context): function()?
@@ -112328,7 +126477,7 @@ local function waitAdmission(client: any): nil
     )
 end
 
-local function waitHead(client: any, transfer: any, cancelNative: boolean): any
+local function waitHead(client: BodyClient, transfer: NativeTransfer, cancelNative: boolean): any
     while true do
         local state, status, version, url, headers, reason = transfer:head()
         if state == "ready" then
@@ -112364,8 +126513,8 @@ end
 
 record http.Body is nupp.io.Reader
     drop: nosuspend function(takes self: http.Body): nil
-    _client: any
-    _transfer: any
+    _client: BodyClient
+    _transfer: NativeTransfer
     _closed: boolean
     _reading: boolean
 
@@ -112483,8 +126632,7 @@ record http.Body is nupp.io.Reader
             return
         end
         self._closed = true
-        local transfer = self._transfer as {close: nosuspend function(any): nil}
-        transfer:close()
+        self._transfer:close()
     end
 end
 
@@ -112492,8 +126640,7 @@ function http.Body.drop(takes self: http.Body): nil
     nosuspend do
         if not self._closed then
             self._closed = true
-            local transfer = self._transfer as {close: nosuspend function(any): nil}
-            transfer:close()
+            self._transfer:close()
         end
     end
 end
@@ -112501,12 +126648,11 @@ end
 local function destroyBody(takes body: http.Body): nil
     if not body._closed then
         body._closed = true
-        local transfer = body._transfer as {close: nosuspend function(any): nil}
-        transfer:close()
+        body._transfer:close()
     end
 end
 
-local function makeBody(client: any, transfer: any): affine(http.Body, destroyBody)
+local function makeBody(client: BodyClient, transfer: NativeTransfer): affine(http.Body, destroyBody)
     return new http.Body(_client = client, _transfer = transfer, _closed = false, _reading = false)
 end
 
@@ -112695,8 +126841,8 @@ local function makeResponse(
     )
 end
 
-record http.Client
-    _native: any
+record http.Client is BodyClient
+    _native: NativeClient
     _options: any
     _source: suspension.Source?
     _sourceUsers: integer
@@ -114754,7 +128900,7 @@ answer.
 local zone = require("nupp.zone")
 local jitProfile = require("jit.profile")
 local jitUtil = require("jit.util")
-local vmdef = require("jit.vmdef")
+local traceRegistry = require("nupp._trace")
 
 local profile = {}
 
@@ -114914,11 +129060,29 @@ record profile.AbortSite
     --- the opcode's name.
     reason: string
 
+    --- Stable compiler identity and classification for the raw VM reason above.
+    reasonId: string
+
+    reasonClass: 'blocker' | 'risk' | 'stop'
+    rawReason: string
+
     --- "<file>:<line>" of the function being recorded when it aborted.
     location: string
 
     --- The zone path that was open, "" when none was.
     zonePath: string
+end
+
+--- The exact recorder configuration used to normalize a trace report.
+record profile.TraceProfile
+    id: string
+    luajitRevision: string
+    luajitVersion: integer
+    architecture: string
+    operatingSystem: string
+    enabledRecorderFeatures: {string}
+    bytecodeSchema: string
+    supported: boolean
 end
 
 --- What a trace session saw, as `TraceSession:stop` returns it.
@@ -114940,6 +129104,12 @@ record profile.TraceReport
     --- One row per distinct severity, reason, location and zone. Ordered by severity,
     --- then by count descending.
     sites: {profile.AbortSite}
+
+    --- The recorder and registry identities under which the events were interpreted.
+    traceProfile: profile.TraceProfile
+
+    reasonCatalogId: string
+    reasonCatalogVersion: integer
 
     metamethod __tostring: function(self): string
 end
@@ -114971,6 +129141,8 @@ record profile.TraceSession is profile.Session
 
     --- Blacklist events among them.
     blacklisted: integer
+
+    traceProfile: profile.TraceProfile
 
     --- The handler to hand back to `jit.attach` to detach it. Dropping the last
     --- reference to a handler does not remove it.
@@ -115313,57 +129485,11 @@ end
 -- Trace aborts
 -------------------------------------------------------------------------------
 
-local traceerr = vmdef.traceerr
-local bcnames = vmdef.bcnames
-
--- Opcode names come packed six characters each and space-padded, so the name is the
--- slice with its padding trimmed.
-local function opcodeName(opcode: integer): string
-    local start = opcode * 6 + 1
-    return (bcnames:sub(start, start + 5):gsub("%s+$", ""))
-end
-
--- The reason a trace aborted, as text. `traceerr` holds format strings, and the
--- argument that fills one in is the abort's own second operand — an opcode for the
--- unrecordable-bytecode errors, a number or a string for the rest.
-local function abortReason(errorCode: any, errorArg: any): string
-    if not errorCode then
-        return "abort"
-    end
-
-    local format = traceerr[errorCode as integer]
-    if not format then
-        return "error " .. tostring(errorCode)
-    end
-    if format:find("NYI: bytecode", 1, true) and type(errorArg) == "number" then
-        return "NYI: bytecode " .. opcodeName(errorArg as integer)
-    end
-    if errorArg == nil then
-        return format
-    end
-
-    local ok, filled = pcall(string.format, format, errorArg)
-
-    return ok and filled as string or format
-end
-
--- Trace formation reports the ordinary as an abort too: a loop that was left, recursion
--- in either direction, an inner loop found. None of those is the compiler refusing
--- anything, so they are separated out rather than counted.
-local function classify(reason: string): profile.Severity
+local function classify(reason: string, reasonClass: string): profile.Severity
     if reason:find("blacklist", 1, true) then
         return "blacklist"
     end
-    if reason:find("leaving loop", 1, true) then
-        return "info"
-    end
-    if reason:find("inner loop", 1, true) then
-        return "info"
-    end
-    if reason:find("down-recursion", 1, true) then
-        return "info"
-    end
-    if reason:find("up-recursion", 1, true) then
+    if reasonClass == "stop" then
         return "info"
     end
 
@@ -115467,6 +129593,7 @@ function profile.trace(options: profile.TraceOptions?): profile.TraceSession
     end
 
     local opts: profile.TraceOptions = options or {}
+    local selected = traceRegistry.profile()
     local session = new profile.TraceSession(
         includeBenign = opts.includeBenign or false,
         startedAt = os.time() as integer,
@@ -115475,6 +129602,16 @@ function profile.trace(options: profile.TraceOptions?): profile.TraceSession
         sites = {},
         totalAborts = 0,
         blacklisted = 0,
+        traceProfile = new profile.TraceProfile(
+            id = selected.id,
+            luajitRevision = selected.luajitRevision,
+            luajitVersion = selected.luajitVersion,
+            architecture = selected.architecture,
+            operatingSystem = selected.operatingSystem,
+            enabledRecorderFeatures = selected.enabledRecorderFeatures,
+            bytecodeSchema = selected.bytecodeSchema,
+            supported = selected.supported
+        ),
         callback = function()
         end
     )
@@ -115488,8 +129625,10 @@ function profile.trace(options: profile.TraceOptions?): profile.TraceSession
             return
         end
 
-        local reason = abortReason(errorCode, errorArg)
-        local severity = classify(reason)
+        local normalizedCode = type(errorCode) == "number" and errorCode as integer or nil
+        local normalizedArg = (type(errorArg) == "number" or type(errorArg) == "string") and errorArg or nil
+        local normalized, reason = traceRegistry.runtime(normalizedCode, normalizedArg)
+        local severity = classify(reason, normalized.class)
         if severity == "info" and not session.includeBenign then
             return
         end
@@ -115512,6 +129651,9 @@ function profile.trace(options: profile.TraceOptions?): profile.TraceSession
                 severity = severity,
                 count = 1,
                 reason = reason,
+                reasonId = normalized.id,
+                reasonClass = normalized.class,
+                rawReason = reason,
                 location = location,
                 zonePath = path
             )
@@ -115587,7 +129729,10 @@ function profile.TraceSession:stop(filename: string?): profile.TraceReport
         durationSec = (os.time() as integer) - self.startedAt,
         totalAborts = self.totalAborts,
         blacklisted = self.blacklisted,
-        sites = sites
+        sites = sites,
+        traceProfile = self.traceProfile,
+        reasonCatalogId = traceRegistry.CATALOG_ID,
+        reasonCatalogVersion = traceRegistry.CATALOG_VERSION
     )
     if filename then
         writeFile(filename, tostring(report))
@@ -115814,6 +129959,484 @@ function resources.temporaryFile(): affine(LuaFile, close_file)
 end
 
 return resources
+]=],
+["/nupp/soa.nupp"] = [=[
+--[[
+Structure-of-arrays storage for reified structs.
+
+The compiler supplies the private layout argument to `allocate` and `layoutof`, and
+lowers indexed row fields directly to the typed columns kept by these views. This
+module owns allocation, checked whole-row operations, slicing, and field-span
+construction; it never exposes the slab or its column pointers in the public types.
+]]
+
+local soa = {}
+local ffi = require("ffi")
+local span = require("nupp.span")
+
+cdef function malloc(size: uint64): voidptr
+cdef function free(takes pointer: voidptr)
+local free_nosuspend = free as nosuspend function(takes pointer: voidptr): nil
+
+local MAX_EXACT_INTEGER = 9007199254740991
+
+--- One stored top-level field in a SoA descriptor.
+--- @export
+record soa.FieldLayout
+    readonly name: string
+    readonly identity: string
+    readonly ctype: string
+    readonly ordinal: integer
+    readonly elementSize: integer
+    readonly alignment: integer
+    private readonly pointerType: any
+end
+
+--- One field segment for a particular element count.
+--- @export
+record soa.SegmentLayout
+    readonly field: soa.FieldLayout
+    readonly offset: integer
+    readonly byteCount: integer
+end
+
+--- The count-dependent layout of one complete SoA slab.
+--- @export
+record soa.InstanceLayout
+    readonly count: integer
+    readonly byteSize: integer
+    readonly segments: {soa.SegmentLayout}
+end
+
+--- Immutable reflection for a reified struct's SoA representation.
+--- @export
+record soa.Layout
+    readonly name: string
+    readonly fingerprint: string
+    readonly alignment: integer
+    readonly fields: {soa.FieldLayout}
+
+    --- Computes checked segment offsets for `count` rows without allocating storage.
+    --- @raises when count is negative or the slab size overflows a Lua integer
+    function forCount(self, count: integer): soa.InstanceLayout
+        if count < 0 then
+            error("SoA row count cannot be negative", 2)
+        end
+
+        local segments: {soa.SegmentLayout} = {}
+        local cursor: integer = 0
+        for ordinal, field in ipairs(self.fields) do
+            if count > 0 and count > MAX_EXACT_INTEGER // field.elementSize then
+                error("SoA field byte size is too large", 2)
+            end
+            local byteCount = (field.elementSize * count) as integer
+            local remainder = cursor % field.alignment
+            if remainder ~= 0 then
+                cursor = (cursor + field.alignment - remainder) as integer
+            end
+            if cursor > MAX_EXACT_INTEGER - byteCount then
+                error("SoA slab byte size is too large", 2)
+            end
+            segments[ordinal] = new soa.SegmentLayout(field = field, offset = cursor, byteCount = byteCount)
+            cursor = (cursor + byteCount) as integer
+        end
+
+        return new soa.InstanceLayout(count = count, byteSize = cursor, segments = segments)
+    end
+end
+
+local layoutCache: {[table]: soa.Layout} = setmetatable({}, {__mode = "k"}) as any
+
+--- Converts compiler-emitted C layout facts into the public count-independent SoA
+--- descriptor. The raw layout also carries private ctype witnesses used only to build
+--- typed column pointers.
+function soa._layout(raw: table): soa.Layout
+    local prior = layoutCache[raw]
+    if prior then
+        return prior
+    end
+
+    local fields: {soa.FieldLayout} = {}
+    local fingerprint = {"soa1", raw.name as string}
+    local alignment: integer = 1
+    for ordinal, source in ipairs(raw.fields as {any}) do
+        local fieldAlignment = source.alignment as integer
+        if fieldAlignment > alignment then
+            alignment = fieldAlignment as integer
+        end
+        local field = new soa.FieldLayout(
+            name = source.name as string,
+            identity = (raw.name as string) .. "." .. (source.name as string),
+            ctype = source.ctype as string,
+            ordinal = ordinal,
+            elementSize = source.size as integer,
+            alignment = fieldAlignment,
+            pointerType = source.pointerType
+        )
+        fields[ordinal] = field
+        fingerprint[
+            #fingerprint + 1
+        ] = ("%s:%s@%d/%d"):format(field.identity, field.ctype, field.elementSize, field.alignment)
+    end
+
+    local layout = new soa.Layout(
+        name = raw.name as string,
+        fingerprint = table.concat(fingerprint, "|"),
+        alignment = alignment,
+        fields = fields
+    )
+    layoutCache[raw] = layout
+
+    return layout
+end
+
+sealed interface soa.ArrayToken
+    close: nosuspend function(takes self: ArrayToken): nil
+end
+
+sealed interface soa.CountedSpan
+    readonly count: integer
+end
+
+sealed interface soa.WriteToken is soa.CountedSpan
+    commit: nosuspend function(takes self: WriteToken): nil
+end
+
+--- @export
+function soa.destroyArray<T is soa.ArrayToken>(takes self: T): nil
+    self:close()
+end
+
+--- @export
+function soa.destroyWriteSpan<T is soa.WriteToken>(takes self: T): nil
+    self:commit()
+end
+
+--- A shared checked view over SoA rows.
+--- @export
+sealed interface soa.Span<T> is soa.CountedSpan
+    readonly count: integer
+    get: function(borrows self: Span<T>, index: integer): T
+    slice: function(borrows self: Span<T>, first: integer, last: integer?): soa.Span<T> borrows (self)
+    field: function(borrows self: Span<T>, name: string): any borrows (self)
+end
+
+local record SpanImpl<T> is soa.Span<T>
+    private readonly anchor: any
+    private readonly element: ctype<T>
+    private readonly layout: soa.Layout
+    private readonly columns: {any}
+    private readonly offset: integer
+    readonly count: integer
+
+    function checkedIndex(self, index: integer): integer
+        if index < 1 or index > self.count then
+            error("SoA row index out of bounds", 2)
+        end
+        return self.offset + index - 1
+    end
+
+    function get(self, index: integer): T
+        local physical = self:checkedIndex(index)
+        local value = ffi.new(self.element) as T
+        for ordinal, field in ipairs(self.layout.fields) do
+            (value as any)[field.name] = (self.columns[ordinal] as {[integer]: any})[physical]
+        end
+
+        return value
+    end
+
+    function slice(self, first: integer, last: integer?): soa.Span<T> borrows (self)
+        local finish = last or self.count
+        if first < 1 or finish < first - 1 or finish > self.count then
+            error("SoA slice out of bounds", 2)
+        end
+
+        return new SpanImpl(
+            anchor = self,
+            element = self.element,
+            layout = self.layout,
+            columns = self.columns,
+            offset = self.offset + first - 1,
+            count = finish - first + 1
+        ) as soa.Span<T>
+    end
+
+    function field(self, name: string): any
+        error("SoA field projection requires compiler lowering: " .. tostring(name), 2)
+    end
+
+    function fieldBySlot(borrows self, ordinal: integer): span.Span<any> borrows (self)
+        local pointer = (self.columns[ordinal] as any) + self.offset
+        unsafe do
+            local rooted = borrowFrom(pointer as voidptr, self)
+            return span.fromCarray(rooted as any, self.count)
+        end
+    end
+end
+
+--- An affine exclusive checked view over SoA rows.
+--- @export
+sealed interface soa.WriteSpan<T>
+    get: function(borrows self: WriteSpan<T>, index: integer): T
+    set: function(exclusive self: WriteSpan<T>, index: integer, value: T): nil
+    field: function(exclusive self: WriteSpan<T>, name: string): any borrows (self)
+    shared: function(borrows self: WriteSpan<T>): soa.Span<T> borrows (self)
+    copyFrom: function(
+        exclusive self: WriteSpan<T>,
+        targetFirst: integer,
+        borrows source: soa.Span<T>,
+        sourceFirst: integer,
+        count: integer
+    ): nil
+    slice: function(
+        exclusive self: WriteSpan<T>,
+        first: integer,
+        last: integer?
+    ): affine(soa.WriteToken & soa.WriteSpan<T>, soa.destroyWriteSpan) borrows (self)
+end
+
+--- @export
+type soa.Writable<T> = affine(soa.WriteToken & soa.WriteSpan<T>, soa.destroyWriteSpan)
+
+local record WriteSpanImpl<T> is soa.WriteToken, soa.WriteSpan<T>
+    private readonly anchor: any
+    private readonly element: ctype<T>
+    private readonly layout: soa.Layout
+    private readonly columns: {any}
+    private readonly offset: integer
+    readonly count: integer
+
+    function checkedIndex(self, index: integer): integer
+        if index < 1 or index > self.count then
+            error("SoA row index out of bounds", 2)
+        end
+        return self.offset + index - 1
+    end
+
+    function get(self, index: integer): T
+        local physical = self:checkedIndex(index)
+        local value = ffi.new(self.element) as T
+        for ordinal, field in ipairs(self.layout.fields) do
+            (value as any)[field.name] = (self.columns[ordinal] as {[integer]: any})[physical]
+        end
+
+        return value
+    end
+
+    function set(exclusive self, index: integer, value: T): nil
+        local physical = self:checkedIndex(index)
+        for ordinal, field in ipairs(self.layout.fields) do
+            (self.columns[ordinal] as {[integer]: any})[physical] = (value as any)[field.name]
+        end
+    end
+
+    function field(exclusive self, name: string): any
+        error("SoA field projection requires compiler lowering: " .. tostring(name), 2)
+    end
+
+    function fieldBySlot(exclusive self, ordinal: integer): span.Writable<any> borrows (self)
+        local pointer = (self.columns[ordinal] as any) + self.offset
+        unsafe do
+            local rooted = borrowFrom(pointer as voidptr, self)
+            return span.writeCarray(rooted as any, self.count)
+        end
+    end
+
+    function shared(self): soa.Span<T> borrows (self)
+        return new SpanImpl(
+            anchor = self,
+            element = self.element,
+            layout = self.layout,
+            columns = self.columns,
+            offset = self.offset,
+            count = self.count
+        ) as soa.Span<T>
+    end
+
+    --- Copies complete rows field-by-field. Every range is checked before the first
+    --- byte moves, and the implementation performs one contiguous copy per column.
+    --- @raises when either requested row range is outside its view
+    function copyFrom(
+        exclusive self,
+        targetFirst: integer,
+        borrows source: soa.Span<T>,
+        sourceFirst: integer,
+        count: integer
+    ): nil
+        if count < 0
+            or targetFirst < 1
+            or sourceFirst < 1
+            or targetFirst
+            - 1 > self.count
+            - count
+            or sourceFirst
+            - 1 > source.count
+            - count
+        then
+            error("SoA copy range is out of bounds", 2)
+        end
+        if count == 0 then
+            return
+        end
+        local other = source as any
+        for ordinal, field in ipairs(self.layout.fields) do
+            local destination = (self.columns[ordinal] as any) + self.offset + targetFirst - 1
+            local input = (other.columns[ordinal] as any) + other.offset + sourceFirst - 1
+            ffi.copy(destination, input, count * field.elementSize)
+        end
+    end
+
+    function slice(
+        exclusive self,
+        first: integer,
+        last: integer?
+    ): affine(soa.WriteToken & soa.WriteSpan<T>, soa.destroyWriteSpan) borrows (self)
+        local finish = last or self.count
+        if first < 1 or finish < first - 1 or finish > self.count then
+            error("SoA slice out of bounds", 2)
+        end
+
+        return new WriteSpanImpl(
+            anchor = self,
+            element = self.element,
+            layout = self.layout,
+            columns = self.columns,
+            offset = self.offset + first - 1,
+            count = finish - first + 1
+        ) as(soa.WriteToken & soa.WriteSpan<T>)
+    end
+
+    drop: nosuspend function(takes self: WriteSpanImpl<T>): nil
+    commit: nosuspend function(takes self: WriteSpanImpl<T>): nil
+end
+
+function WriteSpanImpl.commit<T>(takes self: WriteSpanImpl<T>): nil
+    nosuspend do
+        local _raw = unsafe release self
+    end
+end
+
+function WriteSpanImpl.drop<T>(takes self: WriteSpanImpl<T>): nil
+    self:commit()
+end
+
+--- One owned native slab whose top-level struct fields occupy separate segments.
+--- @export
+record soa.Array<T> is soa.ArrayToken
+    private raw: voidptr
+    private readonly element: ctype<T>
+    private readonly layout: soa.Layout
+    private readonly columns: {any}
+    readonly count: integer
+    readonly fingerprint: string
+
+    read: function(borrows self: Array<T>): soa.Span<T> borrows (self)
+    write: function(
+        exclusive self: Array<T>
+    ): affine(soa.WriteToken & soa.WriteSpan<T>, soa.destroyWriteSpan) borrows (self)
+    close: nosuspend function(takes self: Array<T>): nil
+    drop: nosuspend function(takes self: Array<T>): nil
+end
+
+function soa.Array.read<T>(borrows self: soa.Array<T>): soa.Span<T> borrows (self)
+    return new SpanImpl(
+        anchor = self,
+        element = self.element,
+        layout = self.layout,
+        columns = self.columns,
+        offset = 0,
+        count = self.count
+    ) as soa.Span<T>
+end
+
+function soa.Array.write<T>(
+    exclusive self: soa.Array<T>
+): affine(soa.WriteToken & soa.WriteSpan<T>, soa.destroyWriteSpan) borrows (self)
+    return new WriteSpanImpl(
+        anchor = self,
+        element = self.element,
+        layout = self.layout,
+        columns = self.columns,
+        offset = 0,
+        count = self.count
+    ) as(soa.WriteToken & soa.WriteSpan<T>)
+end
+
+local function finishArray(takes self: any): nil
+    nosuspend do
+        local raw = unsafe release self
+        local pointer = unsafe adopt raw.raw as affine(voidptr, free_nosuspend)
+        free_nosuspend(pointer)
+    end
+end
+
+local finishArrayNosuspend = finishArray as nosuspend function(takes self: any): nil
+
+function soa.Array.close<T>(takes self: soa.Array<T>): nil
+    finishArrayNosuspend(self)
+end
+
+function soa.Array.drop<T>(takes self: soa.Array<T>): nil
+    self:close()
+end
+
+--- Compiler lowering target for `soa.allocate`.
+--- @raises when count is negative, layout arithmetic overflows, or allocation fails
+function soa._allocate<T>(element: ctype<T>, count: integer, rawLayout: table): affine(soa.Array<T>, soa.destroyArray)
+    local layout = soa._layout(rawLayout)
+    local instance = layout:forCount(count)
+    local bytes = instance.byteSize
+    local alignment = layout.alignment
+    local padding = alignment - 1
+    if bytes > MAX_EXACT_INTEGER - padding then
+        error("SoA aligned slab byte size is too large", 2)
+    end
+    local allocationBytes = bytes + padding
+    if allocationBytes == 0 then
+        allocationBytes = 1
+    end
+    local raw = malloc(allocationBytes as uint64)
+    if raw == nil then
+        error("SoA allocation failed", 2)
+    end
+
+    local columns: {any} = {}
+    unsafe do
+        local rawAddress = tonumber(ffi.cast<uint64>(raw)) as integer
+        local adjustment = (alignment - (rawAddress % alignment)) % alignment
+        local allocation = borrowFrom(ffi.cast<uint8*>(raw), raw)
+        local base = borrowFrom(allocation + adjustment, raw)
+        for ordinal, segment in ipairs(instance.segments) do
+            columns[ordinal] = ffi.cast(segment.field.pointerType, base + segment.offset)
+        end
+        return new soa.Array(
+            raw = raw,
+            element = element,
+            layout = layout,
+            columns = columns,
+            count = count,
+            fingerprint = layout.fingerprint
+        ) as soa.Array<T>
+    end
+end
+
+--- Allocates one SoA slab for a reified struct type. The compiler injects the
+--- descriptor; aliases of this exact function retain the intrinsic identity.
+--- @export
+--- @raises when count is negative, layout arithmetic overflows, or allocation fails
+function soa.allocate<T>(element: ctype<T>, count: integer): affine(soa.Array<T>, soa.destroyArray)
+    error("soa.allocate requires compiler lowering", 2)
+end
+
+--- Returns immutable SoA reflection for a reified struct type without allocating.
+--- @export
+--- @raises when compiler lowering is unavailable
+function soa.layoutof<T>(element: ctype<T>): soa.Layout
+    error("soa.layoutof requires compiler lowering", 2)
+end
+
+return soa
 ]=],
 ["/nupp/span.nupp"] = [=[
 --[[

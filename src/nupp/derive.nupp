@@ -113,6 +113,175 @@ local comptime function debugSpec(T: type, contract: type): any
     return nil
 end
 
+--- Everything written on one declaration or field, in the order it was written.
+---
+--- A format reads the annotations addressed to it and ignores the rest, so a field may
+--- carry `@json(name = "_d")` and an annotation belonging to a library neither JSON nor
+--- this module has heard of, and both survive the trip. Repeats are kept: the same
+--- annotation may be applied twice, and a map keyed by name would silently drop one.
+local comptime function annotationsOf(items): any
+    local out = {}
+    for index, item in ipairs(items) do
+        local arguments = {}
+        for order, argument in ipairs(item.arguments) do
+            -- An argument written positionally carries no name, and `or` cannot ask a
+            -- comptime value which it is.
+            local key = argument.name
+            if key == nil then
+                key = order
+            end
+            arguments[key] = argument.value
+        end
+        out[index] = {name = item.name, arguments = arguments}
+    end
+
+    return out
+end
+
+--- What a type is, said once, in terms no format owns.
+---
+--- `jsonSpec` below answers the narrower question of what JSON can carry, and refuses
+--- what it cannot. This one refuses only what no format could describe, so it keeps the
+--- key type of a map and the widths JSON has no way to write. A format reading this is
+--- expected to decline what it cannot represent -- that judgement is the format's, and
+--- putting it here is what made every reader of a description a reader of JSON's opinion
+--- of it.
+local comptime function typeSpec(T: type, contract: type): any
+    local inner = optional(T)
+    if inner ~= nil then
+        local value = typeSpec(inner, contract)
+        return value and {kind = "optional", value = value} or nil
+    end
+    local value = detail(T)
+    if value.kind == "literal" then
+        return {kind = "literal", value = value.value}
+    end
+    if value.kind == "primitive" then
+        if value.name == "nil"
+            or value.name == "boolean"
+            or value.name == "string"
+            or value.name == "number"
+            or value.name == "float"
+        then
+            return {kind = value.name}
+        end
+        if value.name == "integer"
+            or value.name == "int8"
+            or value.name == "int16"
+            or value.name == "int32"
+            or value.name == "int64"
+            or value.name == "uint8"
+            or value.name == "uint16"
+            or value.name == "uint32"
+            or value.name == "uint64"
+        then
+            return {kind = "integer", width = value.name}
+        end
+    elseif value.kind == "array" then
+        local item = typeSpec(value.element, contract)
+        return item and {kind = "array", value = item} or nil
+    elseif value.kind == "map" then
+        -- The key travels. JSON drops everything but a string key and so wrote none of
+        -- them down, which left a reader unable to tell a map it could carry from one it
+        -- could not without walking the declared type a second time.
+        local key = typeSpec(value.readKey, contract)
+        local item = key and typeSpec(value.readValue, contract) or nil
+        return item and {kind = "map", key = key, value = item} or nil
+    elseif value.kind == "tuple" then
+        local items = {}
+        for index, member in ipairs(value.members or {}) do
+            local item = typeSpec(member, contract)
+            if not item then
+                return nil
+            end
+            items[index] = item
+        end
+        return {kind = "tuple", items = items}
+    elseif value.kind == "shape" then
+        local fields = {}
+        for index, field in ipairs(value.fields or {}) do
+            local fieldType = field.read
+            if fieldType == nil then
+                fieldType = field.write
+            end
+            local item = typeSpec(fieldType, contract)
+            if not item then
+                return nil
+            end
+            fields[index] = {name = field.name, type = item}
+        end
+        return {kind = "shape", fields = fields}
+    elseif value.kind == "union" then
+        local members = value.members or {}
+        local names, literals = {}, #members > 0
+        for index, member in ipairs(members) do
+            local memberDetail = detail(member)
+            if memberDetail.kind ~= "literal" or type(memberDetail.value) ~= "string" then
+                literals = false
+                break
+            end
+            names[index] = memberDetail.value
+        end
+        if literals then return {kind = "enum", values = names} end
+        if #members > 0 then
+            local first = detail(members[1])
+            local firstNominal = first.nominal
+            if first.kind == "reference" and firstNominal ~= nil and firstNominal.kind == "record" then
+                for _, candidate in ipairs(firstNominal.fields or {}) do
+                    local choices, seen = {}, {}
+                    local valid = true
+                    for _, member in ipairs(members) do
+                        local memberDetail = detail(member)
+                        local nominal = memberDetail.nominal
+                        local tagged = nil
+                        if memberDetail.kind == "reference"
+                            and nominal ~= nil
+                            and nominal.kind == "record"
+                            and nominal.deriveKey ~= nil
+                            and nupp.derive.claims(member, contract)
+                        then
+                            for _, field in ipairs(nominal.fields or {}) do
+                                if field.name == candidate.name then
+                                    tagged = field
+                                end
+                            end
+                        end
+                        if tagged == nil then
+                            valid = false
+                            break
+                        end
+                        local tagType = tagged.read
+                        if tagType == nil then
+                            tagType = tagged.write
+                        end
+                        local tag = detail(tagType)
+                        if tag.kind ~= "literal" or seen[tag.value] then
+                            valid = false
+                            break
+                        end
+                        seen[tag.value] = true
+                        choices[tag.value] = {kind = "record", typeKey = nominal.deriveKey}
+                    end
+                    -- No encoded name for the tag: what a union's discriminant is called in a
+                    -- document is the format's to decide, and it reads the field's own
+                    -- annotations to decide it.
+                    if valid then
+                        return {kind = "union", tagField = candidate.name, choices = choices}
+                    end
+                end
+            end
+        end
+        return nil
+    elseif value.kind == "reference" and value.nominal and value.nominal.deriveKey and nupp.derive.claims(
+        T,
+        contract
+    ) then
+        return {kind = "record", typeKey = value.nominal.deriveKey}
+    end
+
+    return nil
+end
+
 local comptime function jsonSpec(T: type, contract: type): any
     local inner = optional(T)
     if inner ~= nil then
@@ -312,6 +481,45 @@ comptime function derive.Debug(info: nupp.derive.Info): nupp.derive.Result<nupp.
             }
         },
         data = {debug = {name = info.name, fields = fields}},
+    }
+end
+
+comptime function derive.Schema(info: nupp.derive.Info): nupp.derive.Result<nupp.Described>
+    if info.kind ~= "record" then
+        return nupp.derive.error("Schema can be derived only for records", info.reference, "NUPP2806")
+    end
+    local fields = {}
+    for index, field in ipairs(info.fields) do
+        local spec = typeSpec(field.readType, info.interfaceType)
+        if not spec then
+            -- A record field whose own type is not described is the usual way here, and
+            -- the description cannot refer to a type that has none.
+            return nupp.derive.error(
+                "type cannot be described; a record field's type needs nupp.derive.Schema too",
+                field.reference,
+                "NUPP2806"
+            )
+        end
+        local defaultField = field as any
+        fields[index] = {
+            name = field.name,
+            type = spec,
+            annotations = annotationsOf(field.annotations),
+            hasDefault = defaultField.hasDefault == true,
+            default = defaultField.hasDefault and defaultField.defaultValue or nil,
+        }
+    end
+
+    -- No members. A description is not a capability, and generating one would spend a
+    -- record's member budget on functions no reader of the description ever calls.
+    return nupp.derive.implement{
+        data = {
+            schema = {
+                name = info.name,
+                fields = fields,
+                annotations = annotationsOf(info.annotations),
+            },
+        },
     }
 end
 
