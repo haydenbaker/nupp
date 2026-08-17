@@ -260,11 +260,19 @@ local comptime function typeSpec(T: type, contract: type): any
                             break
                         end
                         seen[tag.value] = true
-                        choices[tag.value] = {kind = "record", typeKey = nominal.deriveKey}
+                        -- What was written on this arm's tag field travels with the arm.
+                        -- A format needs it to know what the discriminant is called in a
+                        -- document, and each arm carries its own rather than one being
+                        -- taken for all: whether they have to agree is the format's rule,
+                        -- and JSON's answer is not every format's.
+                        choices[tag.value] = {
+                            kind = "record",
+                            typeKey = nominal.deriveKey,
+                            tagAnnotations = annotationsOf(tagged.annotations),
+                        }
                     end
                     -- No encoded name for the tag: what a union's discriminant is called in a
-                    -- document is the format's to decide, and it reads the field's own
-                    -- annotations to decide it.
+                    -- document is the format's to decide, from the annotations above.
                     if valid then
                         return {kind = "union", tagField = candidate.name, choices = choices}
                     end
@@ -282,152 +290,132 @@ local comptime function typeSpec(T: type, contract: type): any
     return nil
 end
 
-local comptime function jsonSpec(T: type, contract: type): any
-    local inner = optional(T)
-    if inner ~= nil then
-        local value = jsonSpec(inner, contract)
-        return value and {kind = "optional", value = value} or nil
-    end
-    local value = detail(T)
-    if value.kind == "literal" then
-        return {kind = "literal", value = value.value}
-    end
-    if value.kind == "primitive" then
-        if value.name == "nil"
-            or value.name == "boolean"
-            or value.name == "string"
-            or value.name == "number"
-            or value.name == "float"
-        then
-            return {kind = value.name}
+--- The `@json(name = ...)` written on one described field, if there was one.
+local comptime function jsonName(annotations): any
+    for _, item in ipairs(annotations) do
+        if item.name == "json" then
+            local named = item.arguments.name
+            if named ~= nil then
+                return named
+            end
         end
-        if value.name == "integer"
-            or value.name == "int8"
-            or value.name == "int16"
-            or value.name == "int32"
-            or value.name == "uint8"
-            or value.name == "uint16"
-            or value.name == "uint32"
-        then
-            -- The declared width travels with the kind. JSON writes every one of these the
-            -- same way, so the codec here ignores it, but the schema is what a format reads
-            -- to know what it may hold: without the width a reader cannot tell an int8 from
-            -- an integer, and a document saying 300 for an int8 field is accepted.
-            return {kind = "integer", width = value.name}
+    end
+
+    return nil
+end
+
+--- What JSON can carry, read off the description rather than walked for a second time.
+---
+--- This used to be its own traversal of the declaration, and 59% of its lines were the same
+--- lines as `typeSpec` above: two answers to "what is this type" that had to agree about a
+--- nested record, an optional and a tagged union, in one file, forever. It reads the
+--- description instead, so there is one traversal and this decides only what JSON does about
+--- what it finds.
+---
+--- What it decides is the whole difference between a description and a codec's opinion of
+--- one. A map keyed by anything but a string, and an integer wider than a double can hold
+--- exactly, are refused here -- by the format, at its own boundary -- rather than going
+--- unrecorded and leaving every other reader of the description to inherit the refusal.
+local comptime function jsonFrom(spec: any): any
+    if spec == nil then
+        return nil
+    end
+    local kind = spec.kind
+    if kind == "optional" then
+        local value = jsonFrom(spec.value)
+        if value == nil then
+            return nil
         end
-    elseif value.kind == "array" then
-        local item = jsonSpec(value.element, contract)
-        return item and {kind = "array", value = item} or nil
-    elseif value.kind == "map" then
-        local key = detail(value.readKey)
-        local item = key.name == "string" and jsonSpec(value.readValue, contract) or nil
-        return item and {kind = "map", value = item} or nil
-    elseif value.kind == "tuple" then
+
+        return {kind = "optional", value = value}
+    elseif kind == "literal" then
+        return {kind = "literal", value = spec.value}
+    elseif kind == "nil" or kind == "boolean" or kind == "string" or kind == "number"
+        or kind == "float"
+    then
+        return {kind = kind}
+    elseif kind == "integer" then
+        -- A double holds every integer up to 2^53 exactly and no more, so the two 64-bit
+        -- widths are the ones JSON cannot promise to carry back unchanged.
+        if spec.width == "int64" or spec.width == "uint64" then
+            return nil
+        end
+
+        return {kind = "integer", width = spec.width}
+    elseif kind == "enum" then
+        return {kind = "enum", values = spec.values}
+    elseif kind == "record" then
+        return {kind = "record", typeKey = spec.typeKey}
+    elseif kind == "array" then
+        local item = jsonFrom(spec.value)
+        if item == nil then
+            return nil
+        end
+
+        return {kind = "array", value = item}
+    elseif kind == "map" then
+        -- A JSON object's keys are strings. The description keeps the declared key type,
+        -- which is how a reader tells a map this format may carry from one it may not.
+        local key = spec.key
+        if key == nil or key.kind ~= "string" then
+            return nil
+        end
+        local item = jsonFrom(spec.value)
+        if item == nil then
+            return nil
+        end
+
+        return {kind = "map", value = item}
+    elseif kind == "tuple" then
         local items = {}
-        for index, member in ipairs(value.members or {}) do
-            local item = jsonSpec(member, contract)
-            if not item then
+        for index, member in ipairs(spec.items) do
+            local item = jsonFrom(member)
+            if item == nil then
                 return nil
             end
             items[index] = item
         end
+
         return {kind = "tuple", items = items}
-    elseif value.kind == "shape" then
+    elseif kind == "shape" then
         local fields = {}
-        for index, field in ipairs(value.fields or {}) do
-            local fieldType = field.read
-            if fieldType == nil then
-                fieldType = field.write
-            end
-            local item = jsonSpec(fieldType, contract)
-            if not item then
+        for index, field in ipairs(spec.fields) do
+            local item = jsonFrom(field.type)
+            if item == nil then
                 return nil
             end
             fields[index] = {name = field.name, type = item}
         end
+
         return {kind = "shape", fields = fields, unknown = "reject"}
-    elseif value.kind == "union" then
-        local members = value.members or {}
-        -- A union of string literals is what the language spells as an enum, and
-        -- it erases to the plain string, so it crosses JSON as one string checked
-        -- against the closed set rather than against a single value. Without this
-        -- the only literal union that worked was `"one"?`, which reads as one
-        -- literal beside nil.
-        local names, literals = {}, #members > 0
-        for index, member in ipairs(members) do
-            local memberDetail = detail(member)
-            if memberDetail.kind ~= "literal" or type(memberDetail.value) ~= "string" then
-                literals = false
-                break
+    elseif kind == "union" then
+        -- One key discriminates a union in a document, so every arm has to agree what that
+        -- key is called. The description carries what each arm wrote on its own tag field
+        -- and leaves the rule to the format; this is the rule.
+        local choices, encoded = {}, nil
+        for value, arm in pairs(spec.choices) do
+            local named = jsonName(arm.tagAnnotations)
+            if named == nil then
+                named = spec.tagField
             end
-            names[index] = memberDetail.value
-        end
-        if literals then return {kind = "enum", values = names} end
-        if #members > 0 then
-            local first = detail(members[1])
-            local firstNominal = first.nominal
-            if first.kind == "reference" and firstNominal ~= nil and firstNominal.kind == "record" then
-                for _, candidate in ipairs(firstNominal.fields or {}) do
-                    local choices, seen = {}, {}
-                    local jsonName, valid = nil, true
-                    for _, member in ipairs(members) do
-                        local memberDetail = detail(member)
-                        local nominal = memberDetail.nominal
-                        local tagged = nil
-                        if memberDetail.kind == "reference"
-                            and nominal ~= nil
-                            and nominal.kind == "record"
-                            and nominal.deriveKey ~= nil
-                            and nupp.derive.claims(
-                            member,
-                            contract
-                        ) then
-                            for _, field in ipairs(nominal.fields or {}) do
-                                if field.name == candidate.name then
-                                    tagged = field
-                                end
-                            end
-                        end
-                        if tagged == nil then
-                            valid = false
-                            break
-                        end
-                        local tagType = tagged.read
-                        if tagType == nil then
-                            tagType = tagged.write
-                        end
-                        local tag = detail(tagType)
-                        if tag.kind ~= "literal" or seen[tag.value] then
-                            valid = false
-                            break
-                        end
-                        local encoded = option(tagged.annotations, "json", "name")
-                        if encoded == nil then
-                            encoded = candidate.name
-                        end
-                        if jsonName ~= nil and jsonName ~= encoded then
-                            valid = false
-                            break
-                        end
-                        jsonName = encoded
-                        seen[tag.value] = true
-                        choices[tag.value] = {kind = "record", typeKey = nominal.deriveKey}
-                    end
-                    if valid then
-                        return {kind = "union", tagField = candidate.name, jsonTag = jsonName, choices = choices}
-                    end
-                end
+            if encoded ~= nil and encoded ~= named then
+                return nil
             end
+            encoded = named
+            choices[value] = {kind = "record", typeKey = arm.typeKey}
         end
-        return nil
-    elseif value.kind == "reference" and value.nominal and value.nominal.deriveKey and nupp.derive.claims(
-        T,
-        contract
-    ) then
-        return {kind = "record", typeKey = value.nominal.deriveKey}
+        if encoded == nil then
+            return nil
+        end
+
+        return {kind = "union", tagField = spec.tagField, jsonTag = encoded, choices = choices}
     end
 
     return nil
+end
+
+local comptime function jsonSpec(T: type, contract: type): any
+    return jsonFrom(typeSpec(T, contract))
 end
 
 function derive.debug<T is table>(value: T, entry: derive.Entry): string
