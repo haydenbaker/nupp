@@ -708,6 +708,27 @@ return table.concat(out, " ")
    assertEq(result, "wire=7 json=_d", "both annotations, in the order written")
 end
 
+-- A declaration default travels with the field, whatever shape it is.
+--
+-- The derive reached for it with `hasDefault and defaultValue or nil`. A scalar folded and
+-- a table did not -- a logical operator may not observe an opaque comptime value -- so
+-- writing `{string} = {}` on a described record reported NUPP2411 against the declaration
+-- rather than against the derive that could not read it.
+function M.theSchemaDeriveCarriesATableDefault()
+   local result = run([[
+@derive(nupp.derive.Schema)
+local record Held
+    replicas: integer = 3
+    tags: {string} = {}
+end
+local key = rawget(Held, "__nuppDeriveKey")
+local fields = _G.nupp.__derive.types[key].schema.data.schema.fields
+return tostring(fields[1].default) .. "," .. type(fields[2].default) .. ","
+    .. tostring(#fields[2].default)
+]])
+   assertEq(result, "3,table,0", "a scalar and a table default both travel")
+end
+
 -- Deriving a description costs none of the six, which is the point of it generating
 -- nothing: a record can be described and still afford the members it wanted.
 function M.theSchemaDeriveGeneratesNoMembers()
